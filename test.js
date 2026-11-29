@@ -95,7 +95,9 @@ const ver = { id: "v1", name: "New One", player: "ver", levelId: "123", enjoymen
 const vote = (player, placement, at = T0 + H, verification = "v1") => ({ verification, player, placement, at });
 assert.strictEqual(L.placementFor(ver, []), 10);                                  // nobody else: verifier's number
 assert.strictEqual(L.placementFor(ver, [vote("b", 40)]), 20);                     // the group's example
-assert.strictEqual(L.placementFor(ver, [vote("b", 40), vote("c", 10)]), 15);      // others are averaged first
+assert.strictEqual(L.placementFor(ver, [vote("b", 15), vote("c", 17)]), 13);      // (10+10+15+17)/4
+assert.strictEqual(L.placementFor(ver, [vote("b", 40), vote("c", 10)]), 18);      // 2 others = half and half, 17.5 rounds up
+assert.strictEqual(L.placementFor(ver, [vote("b", 20), vote("c", 20), vote("d", 20)]), 16); // (20+60)/5
 assert.strictEqual(L.placementFor(ver, [vote("b", 90, T0 + H), vote("b", 40, T0 + 2 * H)]), 20); // latest per player
 assert.strictEqual(L.placementFor(ver, [vote("ver", 90), vote("b", 90, T0 + L.REVIEW_MS), vote("c", 90, T0 + H, "other")]), 10); // own, late and other votes ignored
 const base = ["A", "B", "C"].map((level, i) => ({ date: "2026-11-01", level, to: i + 1 }));

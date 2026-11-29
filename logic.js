@@ -169,12 +169,11 @@ function votesFor(v, votes) {
   return latest;
 }
 
-// 2/3 verifier + 1/3 average of everyone else, rounded. No suggestions = verifier's number.
+// A plain average, rounded, in which the verifier counts as two people.
+// Nobody else suggesting = verifier's number.
 function placementFor(v, votes) {
   const others = [...votesFor(v, votes).values()];
-  if (!others.length) return v.placement;
-  const average = others.reduce((a, b) => a + b) / others.length;
-  return Math.round((2 * v.placement + average) / 3);
+  return Math.round(others.reduce((a, b) => a + b, 2 * v.placement) / (2 + others.length));
 }
 
 // The history including every verification whose 72 hours are up. There is no server:

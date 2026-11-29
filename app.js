@@ -434,10 +434,10 @@ function pendingCard(v) {
   const projected = Math.min(placementFor(v, VOTES), LIST.length + 1);
   const below = LIST[projected - 1];
   const id = ytId(v.video);
-  const facts = [["Level ID", v.levelId], ["Enjoyment", `${v.enjoyment}/100`], ["Attempts", v.attempts ? v.attempts.toLocaleString("en-US") : "-"], [`${v.player}'s suggestion (⅔)`, `#${v.placement}`]];
+  const facts = [["Level ID", v.levelId], ["Enjoyment", `${v.enjoyment}/100`], ["Attempts", v.attempts ? v.attempts.toLocaleString("en-US") : "-"], [`${v.player}'s suggestion`, `#${v.placement}`]];
   if (v.listPercent) facts.push([`List percent 🔒 set by ${v.player}`, `${v.listPercent}%`]);
   const voting = !player ? `<p><a href="#/signin">Sign in</a> to suggest a placement.</p>`
-    : player === v.player ? `<p class="muted">You verified this level, so your suggestion already counts for ⅔.</p>`
+    : player === v.player ? `<p class="muted">You verified this level, so you already made your suggestion when you submitted it.</p>`
     : `<form class="vote" data-id="${esc(v.id)}" novalidate>
         <label>${mine ? `Your suggestion is #${mine}. Change it` : "Suggest a placement"}<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1" value="${mine ?? ""}"></label>
         <button class="btn">${mine ? "Update suggestion" : "Suggest placement"}</button>
@@ -449,7 +449,7 @@ function pendingCard(v) {
     <p>Places in <b class="countdown" data-deadline="${deadline}">${timeLeft(deadline)}</b></p>
     ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(v.name)} verification" allowfullscreen></iframe>` : v.video ? `<p><a href="${esc(v.video)}" target="_blank" rel="noopener">Verification video</a></p>` : `<p class="muted">No verification video</p>`}
     <div class="facts">${facts.map(([k, val]) => `<div><b>${esc(k)}</b><span>${esc(val)}</span>${k === "Level ID" ? `<button type="button" class="btn copy" data-copy="${esc(v.levelId)}">Copy ID</button>` : ""}</div>`).join("")}</div>
-    <p><b>Others' suggestions (⅓):</b> ${votes.size ? [...votes].map(([who, n]) => `${esc(who)}: #${n}`).join(" · ") : "none yet"}</p>
+    <p><b>Others' suggestions:</b> ${votes.size ? [...votes].map(([who, n]) => `${esc(who)}: #${n}`).join(" · ") : "none yet"}</p>
     <p class="big-note">Would place at <b>#${projected}</b>${below ? ` (above ${esc(below)})` : " (bottom of the list)"}</p>
     ${v.listPercent ? `<p class="muted">${zone(projected) === "main" ? `On the Main List, so records would count from ${v.listPercent}%.` : "Outside the Main List, so the list percent would be dropped and records would need 100%."}</p>` : ""}
     ${voting}
