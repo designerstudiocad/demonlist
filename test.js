@@ -74,17 +74,23 @@ assert.ok(!("attempts" in L.cleanRecords({ a: { ...rows.ok, attempts: "<b>" } },
 assert.strictEqual(L.checkSubmission({ ...sub, attempts: 3 }, ["A"], levels, recs), "");
 for (const attempts of [0, -1, 1.5, NaN, 1e8]) assert.ok(L.checkSubmission({ ...sub, attempts }, ["A"], levels, recs), String(attempts));
 
-const rated = [{ player: "p", level: "A", enjoyment: 40 }, { player: "q", level: "A", enjoyment: 0 },
+const rated = [{ player: "p", level: "A", enjoyment: 40 }, { player: "q", level: "A", enjoyment: 1 },
   { player: "p", level: "A", enjoyment: 81 }, { player: "r", level: "A" }, { player: "s", level: "B", enjoyment: 100 }];
-assert.deepStrictEqual(L.enjoymentFor("A", rated), { count: 2, average: 40.5 });
+assert.deepStrictEqual(L.enjoymentFor("A", rated), { count: 2, average: 41 });
 assert.deepStrictEqual(L.enjoymentFor("Z", rated), { count: 0, average: null });
-assert.strictEqual(L.cleanRecords({ a: { ...rows.ok, enjoyment: 0 } }, levels)[0].enjoyment, 0);
+assert.strictEqual(L.cleanRecords({ a: { ...rows.ok, enjoyment: 1 } }, levels)[0].enjoyment, 1);
 assert.ok(!("enjoyment" in L.cleanRecords({ a: { ...rows.ok, enjoyment: "<b>" } }, levels)[0]));
-assert.strictEqual(L.checkSubmission({ ...sub, enjoyment: 0 }, ["A"], levels, recs), "");
-for (const enjoyment of [-1, 101, 50.5, NaN]) assert.ok(L.checkSubmission({ ...sub, enjoyment }, ["A"], levels, recs), String(enjoyment));
+assert.strictEqual(L.checkSubmission({ ...sub, enjoyment: 1 }, ["A"], levels, recs), "");
+for (const enjoyment of [0, -1, 101, 50.5, NaN]) assert.ok(L.checkSubmission({ ...sub, enjoyment }, ["A"], levels, recs), String(enjoyment));
+
+// newest rating wins whatever order they arrive in; a hand rating (no time) loses to any site one
+const mixed = [{ player: "p", level: "A", enjoyment: 90, at: 20 }, { player: "p", level: "A", enjoyment: 10, at: 10 }, { player: "p", level: "A", enjoyment: 55 }];
+assert.strictEqual(L.ratingsFor("A", mixed).get("p"), 90);
+assert.deepStrictEqual(L.cleanRatings({ a: { player: "p", level: "A", enjoyment: 7, at: 5 }, b: { player: "p", level: "Z", enjoyment: 7 }, c: { player: "p", level: "A", enjoyment: "7" }, d: null }, levels),
+  [{ player: "p", level: "A", enjoyment: 7, at: 5 }]);
 
 // data.js sanity
-const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, MEMBERS, LAST_ADDED };")();
+const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();
 data.CHANGELOG.forEach((c, i) => {
   assert.ok(data.LEVELS[c.level], `CHANGELOG: unknown level "${c.level}"`);
   assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(c.date), `CHANGELOG: bad date "${c.date}"`);
@@ -101,6 +107,10 @@ const current = L.listAt(data.CHANGELOG);
 for (const [name, l] of Object.entries(data.LEVELS)) {
   const removed = !current.includes(name) && data.CHANGELOG.some(c => c.level === name && c.to === null);
   assert.strictEqual([current.includes(name), !!l.unranked, removed].filter(Boolean).length, 1, `${name}: must be ranked, unranked or removed`);
+}
+for (const r of data.RATINGS) {
+  assert.ok(data.LEVELS[r.level], `RATINGS: unknown level "${r.level}"`);
+  assert.ok(data.MEMBERS.includes(r.player) && Number.isInteger(r.enjoyment) && r.enjoyment >= 1 && r.enjoyment <= 100, `RATINGS: bad entry for ${r.level}`);
 }
 for (const r of data.RECORDS) assert.ok(data.LEVELS[r.level], `RECORDS: unknown level "${r.level}"`);
 console.log("All checks passed.");

@@ -103,6 +103,8 @@ input, select, textarea { display: block; width: 100%; margin-top: 4px; padding:
 .popup { margin: auto; width: min(420px, 100% - 32px); color: #fff; text-align: center; background: #0b1c45; }
 .popup::backdrop { background: #000b; }
 .popup .big { margin: 0; }
+.popup label { text-align: left; }
+.facts .btn { margin-top: 6px; font-size: .95rem; padding: 5px 10px; }
 #offline { margin: 12px 16px 0; }
 .remove { font: inherit; font-size: .85rem; color: #fff; background: #a3202c; border: 2px solid #000; border-radius: 6px; cursor: pointer; }
 

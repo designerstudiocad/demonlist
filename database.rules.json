@@ -30,6 +30,28 @@
           ".validate": false
         }
       }
+    },
+    "ratings": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === 'kingpenguin108@demonlist.example.com'))",
+        ".validate": "newData.hasChildren(['player', 'level', 'enjoyment', 'at'])",
+        "player": {
+          ".validate": "newData.isString() && auth.token.email === newData.val().toLowerCase() + '@demonlist.example.com'"
+        },
+        "level": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "enjoyment": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

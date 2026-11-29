@@ -18,6 +18,9 @@ const ATTEMPTS_ENABLED = true;
 // database.rules.json first, then set this to true.
 const ENJOYMENT_ENABLED = true;
 
+// "Submit a rating" button on level pages. Same rule: publish database.rules.json first.
+const RATING_BUTTON_ENABLED = false;
+
 // Gets the "contact ... to fix a mistake" mention and can remove submitted records.
 // Changing this also means changing database.rules.json.
 const ADMIN = "KingPenguin108";
@@ -203,4 +206,18 @@ const CHANGELOG = [
 const RECORDS = [
   { player: "Xriv2o", level: "Waver Gamer 3", progress: 100 },
   { player: "Beastness09", level: "shipcube", progress: 100 },
+];
+
+// Enjoyment ratings added by hand. Anything the same player submits on the site later replaces theirs.
+const RATINGS = [
+  { player: "KingPenguin108", level: "Battl", enjoyment: 37 },
+  { player: "KingPenguin108", level: "Waver Gamer 3", enjoyment: 71 },
+  { player: "KingPenguin108", level: "Crimson Chaos", enjoyment: 53 },
+  { player: "KingPenguin108", level: "BLADK NUTS", enjoyment: 41 },
+  { player: "KingPenguin108", level: "Skillz Challenge 2", enjoyment: 61 },
+  { player: "KingPenguin108", level: "Cancer", enjoyment: 45 },
+  { player: "KingPenguin108", level: "EEEEEK spooder", enjoyment: 15 },
+  { player: "KingPenguin108", level: "Moi Challenge 1", enjoyment: 50 },
+  { player: "KingPenguin108", level: "Destructo Challer", enjoyment: 51 },
+  { player: "KingPenguin108", level: "waver gamer", enjoyment: 55 },
 ];

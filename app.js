@@ -64,11 +64,53 @@ function listPage(tab = "main") {
     </div>`;
 }
 
+const RATING_HINT = "Try to factor out your personal experience when considering an enjoyment rating.";
+
+function ratingDialog(name) {
+  const mine = player ? ratingsFor(name, ratingEntries()).get(player) : undefined;
+  const dialog = document.getElementById("rate");
+  if (!player) {
+    dialog.innerHTML = `<h2 class="gd">Sign in first</h2><p>You need to be signed in as your player to rate a level.</p>
+      <form method="dialog"><a class="btn" href="#/signin">Sign in</a> <button class="btn">Close</button></form>`;
+    return dialog.showModal();
+  }
+  dialog.innerHTML = `<h2 class="gd">Rate ${esc(name)}</h2>
+    ${mine === undefined ? "" : `<p class="warn">You already submitted a rating of ${mine}/100 for this level. Are you sure you want to change it?</p>`}
+    <p class="muted">${RATING_HINT}</p>
+    <form id="rate-form" novalidate>
+      <label>Enjoyment (1–100)<input name="enjoyment" type="number" min="1" max="100" step="1"></label>
+      <button class="btn" id="rate-save">${mine === undefined ? "Submit rating" : "Yes, change it"}</button>
+      <button type="button" class="btn" id="rate-cancel">Cancel</button>
+      <p id="rate-error" role="alert" class="warn"></p>
+    </form>`;
+  const form = document.getElementById("rate-form"), error = document.getElementById("rate-error"), save = document.getElementById("rate-save");
+  document.getElementById("rate-cancel").onclick = () => dialog.close();
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const value = Number(form.elements.enjoyment.value);
+    if (!Number.isInteger(value) || value < 1 || value > 100) return error.textContent = "Enter a whole number from 1 to 100.";
+    save.disabled = true;
+    error.textContent = "";
+    try {
+      await saveRating(name, value);
+      // saved: show it even if the re-read fails
+      await loadRecords().catch(() => ONLINE_RATINGS.push({ player, level: name, enjoyment: value, at: Date.now() }));
+      account();
+      if (dialog.isConnected) route();
+    } catch (err) {
+      error.textContent = err instanceof TypeError ? "Couldn't connect. Check your internet and try again." : err.message;
+      save.disabled = false;
+      account();
+    }
+  };
+  dialog.showModal();
+}
+
 function levelPage(name) {
   if (!Object.hasOwn(LEVELS, name)) return notFound();
   const l = LEVELS[name], pos = LIST.indexOf(name) + 1, id = ytId(l.video);
   const records = levelRecords(name, LEVELS, RECORDS);
-  const fun = enjoymentFor(name, RECORDS);
+  const fun = enjoymentFor(name, ratingEntries());
   const facts = [["Level ID", l.id ?? "TBA"], ["Enjoyment", fun.count ? `${fun.average}/100 (${fun.count} rating${fun.count === 1 ? "" : "s"})` : "No ratings yet"]];
   if (pos) {
     facts.push(["Points (100%)", points(pos, 100, l.requirement)]);
@@ -81,7 +123,7 @@ function levelPage(name) {
       ${l.impossible ? `<p class="warn">Impossible due to updates</p>` : ""}
       <p>by <b>${l.creators.map(esc).join(", ")}</b> · published by <b>${esc(l.publisher)}</b> · verified by <b>${esc(l.verifier ?? "TBA")}</b></p>
       ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(name)} verification" allowfullscreen></iframe>` : `<p class="muted">No verification video yet</p>`}
-      <div class="facts">${facts.map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span>${k === "Level ID" && l.id ? `<button type="button" class="btn" id="copy-id" aria-live="polite">Copy ID</button>` : ""}</div>`).join("")}</div>
+      <div class="facts">${facts.map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span>${k === "Level ID" && l.id ? `<button type="button" class="btn" id="copy-id" aria-live="polite">Copy ID</button>` : ""}${k === "Enjoyment" && RATING_BUTTON_ENABLED ? `<button type="button" class="btn" id="rate-open">Submit a rating for this level</button>` : ""}</div>`).join("")}</div>
     </article>
     <section class="panel center">
       <h2 class="gd">Records</h2>
@@ -91,7 +133,15 @@ function levelPage(name) {
       </table>
       ${records.length ? "" : `<p class="muted">No records yet.</p>`}
     </section>
-    ${historySection(name)}`;
+    ${historySection(name)}
+    <dialog class="panel popup" id="rate"></dialog>`;
+  const rateOpen = document.getElementById("rate-open");
+  if (rateOpen) rateOpen.onclick = async () => {
+    rateOpen.disabled = true;
+    await loadRecords().catch(() => {}); // so "you already rated" is current
+    rateOpen.disabled = false;
+    if (rateOpen.isConnected) ratingDialog(name);
+  };
   const copyId = document.getElementById("copy-id");
   if (copyId) copyId.onclick = () => {
     // clipboard can be missing or refused; then show the ID to copy by hand
@@ -206,7 +256,7 @@ function submitPage() {
       <label>Record holder<select name="player">${MEMBERS.map(m => `<option ${m === player ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>
       <label>Progress (%)<input name="progress" type="number" min="1" max="100" value="100"></label>
       ${ATTEMPTS_ENABLED ? `<label>Attempts (optional)<input name="attempts" type="number" min="1" step="1"></label>` : ""}
-      ${ENJOYMENT_ENABLED ? `<label>Enjoyment /100 (optional)<input name="enjoyment" type="number" min="0" max="100" step="1"></label>` : ""}
+      ${ENJOYMENT_ENABLED ? `<label>Enjoyment 1–100 (optional)<input name="enjoyment" type="number" min="1" max="100" step="1" aria-describedby="rating-hint"></label><p class="muted" id="rating-hint">${RATING_HINT}</p>` : ""}
       <button class="btn" id="send">Submit Record</button>
       <p id="error" role="alert"></p>
     </form>
@@ -362,7 +412,7 @@ async function refreshRecords() {
   try {
     const changed = await loadRecords();
     offline.hidden = true;
-    if (changed && !/^#\/(submit|signin|calculator|timemachine)/.test(location.hash)) route();
+    if (changed && !document.querySelector("dialog[open]") && !/^#\/(submit|signin|calculator|timemachine)/.test(location.hash)) route();
   } catch {
     offline.hidden = false;
   }

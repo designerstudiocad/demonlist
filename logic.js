@@ -83,7 +83,7 @@ function levelRecords(name, levels, records) {
 
 const validAttempts = n => Number.isInteger(n) && n >= 1 && n <= 10000000;
 
-const validEnjoyment = n => Number.isInteger(n) && n >= 0 && n <= 100;
+const validEnjoyment = n => Number.isInteger(n) && n >= 1 && n <= 100;
 
 // Database rows -> records. Anything malformed or for an unknown level is dropped.
 function cleanRecords(data, levels) {
@@ -92,14 +92,28 @@ function cleanRecords(data, levels) {
       && Number.isInteger(r.progress) && r.progress >= 1 && r.progress <= 100)
     .map(([id, r]) => ({ id, player: r.player, level: r.level, progress: r.progress,
       ...(validAttempts(r.attempts) && { attempts: r.attempts }),
-      ...(validEnjoyment(r.enjoyment) && { enjoyment: r.enjoyment }) }));
+      ...(validEnjoyment(r.enjoyment) && { enjoyment: r.enjoyment, at: Number(r.at) || 0 }) }));
 }
 
-// A level's average rating. Each player counts once, using their latest rating.
-function enjoymentFor(name, records) {
+// Database rows from the rating button. Malformed or unknown-level rows are dropped.
+function cleanRatings(data, levels) {
+  return Object.values(data)
+    .filter(r => r && typeof r.player === "string" && r.player.trim() && Object.hasOwn(levels, r.level) && validEnjoyment(r.enjoyment))
+    .map(r => ({ player: r.player, level: r.level, enjoyment: r.enjoyment, at: Number(r.at) || 0 }));
+}
+
+// player -> their current rating of a level. Newest wins; hand-added ones (no time) are oldest.
+function ratingsFor(name, entries) {
   const latest = new Map();
-  for (const r of records) if (r.level === name && validEnjoyment(r.enjoyment)) latest.set(r.player, r.enjoyment);
-  const ratings = [...latest.values()];
+  [...entries].sort((a, b) => (a.at || 0) - (b.at || 0)).forEach(r => {
+    if (r.level === name && validEnjoyment(r.enjoyment)) latest.set(r.player, r.enjoyment);
+  });
+  return latest;
+}
+
+// A level's average rating, one rating per player.
+function enjoymentFor(name, entries) {
+  const ratings = [...ratingsFor(name, entries).values()];
   return { count: ratings.length, average: ratings.length ? round2(ratings.reduce((a, b) => a + b) / ratings.length) : null };
 }
 
@@ -150,7 +164,7 @@ function checkSubmission(sub, list, levels, records) {
     return min === 100 ? "This level only accepts 100%." : `Progress must be a whole number from ${min} to 100.`;
   }
   if (sub.attempts !== undefined && !validAttempts(sub.attempts)) return "Attempts must be a whole number from 1 to 10,000,000, or left blank.";
-  if (sub.enjoyment !== undefined && !validEnjoyment(sub.enjoyment)) return "Enjoyment must be a whole number from 0 to 100, or left blank.";
+  if (sub.enjoyment !== undefined && !validEnjoyment(sub.enjoyment)) return "Enjoyment must be a whole number from 1 to 100, or left blank.";
   const old = levelRecords(sub.level, levels, records)
     .find(r => r.player.toLowerCase() === sub.player.trim().toLowerCase());
   if (old && old.progress >= sub.progress) return `${old.player} already has ${old.progress}% on this level.`;
@@ -158,5 +172,5 @@ function checkSubmission(sub, list, levels, records) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, cleanRecords, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission };
+  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission };
 }
