@@ -451,7 +451,7 @@ function pendingCard(v) {
     <div class="facts">${facts.map(([k, val]) => `<div><b>${esc(k)}</b><span>${esc(val)}</span>${k === "Level ID" ? `<button type="button" class="btn copy" data-copy="${esc(v.levelId)}">Copy ID</button>` : ""}</div>`).join("")}</div>
     <p><b>Others' suggestions:</b> ${votes.size ? [...votes].map(([who, n]) => `${esc(who)}: #${n}`).join(" · ") : "none yet"}</p>
     <p class="big-note">Would place at <b>#${projected}</b>${below ? ` (above ${esc(below)})` : " (bottom of the list)"}</p>
-    ${v.listPercent ? `<p class="muted">${zone(projected) === "main" ? `On the Main List, so records would count from ${v.listPercent}%.` : "Outside the Main List, so the list percent would be dropped and records would need 100%."}</p>` : ""}
+    ${v.listPercent && zone(projected) === "main" ? `<p class="muted">On the Main List, so records would count from ${v.listPercent}%.</p>` : ""}
     ${voting}
     ${player === ADMIN ? `<button type="button" class="remove" data-remove="${esc(v.id)}" data-name="${esc(v.name)}">Remove submission</button>` : ""}
   </article>`;
