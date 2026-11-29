@@ -126,6 +126,7 @@ const dateIn = ms => new Date(ms).toLocaleDateString("en-CA", { timeZone: LIST_T
 const validName = s => typeof s === "string" && s.trim() === s && s.length >= 1 && s.length <= 50 && s !== "__proto__";
 const validLevelId = s => typeof s === "string" && /^\d{1,12}$/.test(s);
 const validPlacement = n => Number.isInteger(n) && n >= 1 && n <= 1000;
+const validListPercent = n => Number.isInteger(n) && n >= 1 && n <= 100;
 const validVideo = s => s === "" || (typeof s === "string" && s.length <= 300 && /^https?:\/\/\S+\.\S+$/i.test(s));
 
 // Database rows -> verifications, oldest first. Anything malformed is dropped.
@@ -134,7 +135,8 @@ function cleanVerifications(data) {
     .filter(([, v]) => v && validName(v.name) && typeof v.player === "string" && v.player && validLevelId(v.levelId)
       && validEnjoyment(v.enjoyment) && validPlacement(v.placement) && Number.isFinite(v.at))
     .map(([id, v]) => ({ id, name: v.name, player: v.player, levelId: v.levelId, enjoyment: v.enjoyment, placement: v.placement,
-      at: v.at, video: validVideo(v.video ?? "") ? v.video ?? "" : "", ...(validAttempts(v.attempts) && { attempts: v.attempts }) }))
+      at: v.at, video: validVideo(v.video ?? "") ? v.video ?? "" : "", ...(validAttempts(v.attempts) && { attempts: v.attempts }),
+      ...(validListPercent(v.listPercent) && { listPercent: v.listPercent }) }))
     .sort((a, b) => a.at - b.at);
 }
 
@@ -175,16 +177,22 @@ function buildList(baseChangelog, baseNames, verifications, votes, now) {
     ...baseChangelog,
     ...due.map(v => ({ date: dateIn(v.at + REVIEW_MS), at: v.at + REVIEW_MS, level: v.name, to: placementFor(v, votes), auto: true })),
   ].sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0));
-  const changelog = [];
+  const changelog = [], landed = new Map();
   for (const { auto, ...c } of events) {
     // a suggestion past the bottom of the list means "put it at the bottom"
-    changelog.push(auto ? { ...c, to: Math.min(c.to, listAt(changelog).length + 1) } : c);
+    if (auto) {
+      c.to = Math.min(c.to, listAt(changelog).length + 1);
+      landed.set(c.level, c.to);
+    }
+    changelog.push(c);
   }
-  return { changelog, placed: due, pending };
+  // The verifier's list percent is only kept by a level that is placed on the Main List.
+  const placed = due.map(v => ({ ...v, listPercent: landed.get(v.name) <= MAIN_END ? v.listPercent ?? null : null }));
+  return { changelog, placed, pending };
 }
 
 const levelFromVerification = v => ({
-  creators: [v.player], publisher: v.player, verifier: v.player, id: v.levelId, requirement: null, video: v.video,
+  creators: [v.player], publisher: v.player, verifier: v.player, id: v.levelId, requirement: v.listPercent ?? null, video: v.video,
   ...(v.attempts && { verifierAttempts: v.attempts }),
 });
 
@@ -197,6 +205,7 @@ function checkVerification(v, taken, ids, maxPlacement) {
   if (!validLevelId(v.levelId)) return "Enter the level ID (numbers only).";
   if (ids.includes(v.levelId)) return "That level ID is already used by another level.";
   if (v.attempts !== undefined && !validAttempts(v.attempts)) return "Attempts must be a whole number from 1 to 10,000,000, or left blank.";
+  if ("listPercent" in v && !validListPercent(v.listPercent)) return "List percent must be a whole number from 1 to 100.";
   return checkPlacement(v.placement, maxPlacement);
 }
 

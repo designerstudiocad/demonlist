@@ -74,9 +74,9 @@ const saveRating = (level, enjoyment) => writeRecord("ratings", {
 });
 
 const serverTime = { ".sv": "timestamp" };
-const saveVerification = ({ name, enjoyment, video, levelId, attempts, placement }) => writeRecord("verifications", {
+const saveVerification = ({ name, enjoyment, video, levelId, attempts, placement, listPercent }) => writeRecord("verifications", {
   method: "POST",
-  body: JSON.stringify({ name, player, enjoyment, video, levelId, attempts, placement, at: serverTime }),
+  body: JSON.stringify({ name, player, enjoyment, video, levelId, attempts, placement, listPercent, at: serverTime }),
 });
 // Suggestions are only ever added; the newest one per player counts.
 const saveVote = (verification, placement) => writeRecord("votes", {

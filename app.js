@@ -64,6 +64,7 @@ function listPage(tab = "main") {
     </div>`;
 }
 
+const PERCENT_HINT = "The list percent should be at about 50% of the level's entire difficulty. Only levels placed on the Main List keep it; Extended List levels need 100%.";
 const RATING_HINT = "Try to factor out your personal experience when considering an enjoyment rating.";
 
 function ratingDialog(name) {
@@ -336,6 +337,8 @@ function verifyPage() {
       <label>Level ID<input name="levelId" inputmode="numeric" maxlength="12" autocomplete="off"></label>
       <label>Attempts (optional)<input name="attempts" type="number" min="1" step="1"></label>
       <label>Suggested placement (1–${LIST.length + 1})<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1"></label>
+      ${LIST_PERCENT_ENABLED ? `<label>List percent (1–100)<input name="listPercent" type="number" min="1" max="100" step="1" aria-describedby="percent-hint"></label>
+      <p class="muted" id="percent-hint">${PERCENT_HINT} Only you set this; others can't change it.</p>` : ""}
       <button class="btn" id="send">Submit verification</button>
       <p id="error" role="alert" class="warn"></p>
     </form>
@@ -353,6 +356,7 @@ function verifyPage() {
     const number = key => form.elements[key].validity.badInput ? NaN : Number(f[key]);
     const v = { name: f.name.trim(), enjoyment: number("enjoyment"), video: f.video.trim(), levelId: f.levelId.trim(), placement: number("placement") };
     if (form.elements.attempts.validity.badInput || f.attempts) v.attempts = number("attempts");
+    if (LIST_PERCENT_ENABLED) v.listPercent = number("listPercent");
     send.disabled = true;
     error.textContent = "";
     try {
@@ -389,6 +393,7 @@ function pendingCard(v) {
   const below = LIST[projected - 1];
   const id = ytId(v.video);
   const facts = [["Level ID", v.levelId], ["Enjoyment", `${v.enjoyment}/100`], ["Attempts", v.attempts ? v.attempts.toLocaleString("en-US") : "-"], [`${v.player}'s suggestion (⅔)`, `#${v.placement}`]];
+  if (v.listPercent) facts.push([`List percent 🔒 set by ${v.player}`, `${v.listPercent}%`]);
   const voting = !player ? `<p><a href="#/signin">Sign in</a> to suggest a placement.</p>`
     : player === v.player ? `<p class="muted">You verified this level, so your suggestion already counts for ⅔.</p>`
     : `<form class="vote" data-id="${esc(v.id)}" novalidate>
@@ -404,6 +409,7 @@ function pendingCard(v) {
     <div class="facts">${facts.map(([k, val]) => `<div><b>${esc(k)}</b><span>${esc(val)}</span>${k === "Level ID" ? `<button type="button" class="btn copy" data-copy="${esc(v.levelId)}">Copy ID</button>` : ""}</div>`).join("")}</div>
     <p><b>Others' suggestions (⅓):</b> ${votes.size ? [...votes].map(([who, n]) => `${esc(who)}: #${n}`).join(" · ") : "none yet"}</p>
     <p class="big-note">Would place at <b>#${projected}</b>${below ? ` (above ${esc(below)})` : " (bottom of the list)"}</p>
+    ${v.listPercent ? `<p class="muted">${zone(projected) === "main" ? `On the Main List, so records would count from ${v.listPercent}%.` : "Outside the Main List, so the list percent would be dropped and records would need 100%."}</p>` : ""}
     ${voting}
     ${player === ADMIN ? `<button type="button" class="remove" data-remove="${esc(v.id)}" data-name="${esc(v.name)}">Remove submission</button>` : ""}
   </article>`;

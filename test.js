@@ -127,6 +127,18 @@ assert.strictEqual(L.checkSubmission({ ...sub, video: "" }, ["A"], levels, recs)
 assert.strictEqual(L.checkSubmission({ ...sub, video: "https://youtu.be/x" }, ["A"], levels, recs), "");
 assert.ok(L.checkSubmission({ ...sub, video: "javascript:alert(1)" }, ["A"], levels, recs));
 
+// list percent: kept only when placed on the Main List (#1-50); Extended needs 100%
+const many = Array.from({ length: 60 }, (_, i) => `L${i}`), manyLog = many.map((level, i) => ({ date: "2026-11-01", level, to: i + 1 }));
+const placedAt = placement => {
+  const b = L.buildList(manyLog, many, [{ ...ver, placement, listPercent: 54 }], [], T0 + L.REVIEW_MS);
+  return L.levelFromVerification(b.placed[0]).requirement;
+};
+assert.deepStrictEqual([placedAt(1), placedAt(50), placedAt(51), placedAt(61)], [54, 54, null, null]);
+assert.strictEqual(L.cleanVerifications({ x: { ...ver, listPercent: 54 } })[0].listPercent, 54);
+assert.ok(!("listPercent" in L.cleanVerifications({ x: { ...ver, listPercent: 101 } })[0]));
+assert.strictEqual(L.checkVerification({ ...good, listPercent: 54 }, ["A"], [], 4), "");
+for (const listPercent of [0, 101, 5.5, NaN, undefined]) assert.ok(L.checkVerification({ ...good, listPercent }, ["A"], [], 4), String(listPercent));
+
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();
 data.CHANGELOG.forEach((c, i) => {

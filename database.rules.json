@@ -60,7 +60,7 @@
       ".read": true,
       "$id": {
         ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === 'kingpenguin108@demonlist.example.com'))",
-        ".validate": "newData.hasChildren(['name', 'player', 'levelId', 'enjoyment', 'placement', 'at'])",
+        ".validate": "newData.hasChildren(['name', 'player', 'levelId', 'enjoyment', 'placement', 'listPercent', 'at'])",
         "name": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 50"
         },
@@ -84,6 +84,9 @@
         },
         "at": {
           ".validate": "newData.val() === now"
+        },
+        "listPercent": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
         },
         "$other": {
           ".validate": false
