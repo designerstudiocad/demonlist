@@ -81,6 +81,7 @@ aside ul { padding-left: 18px; }
 .card h2 { font-size: 1.6rem; }
 .card p { margin: 0; }
 .thumb { flex: 0 0 160px; display: flex; justify-content: center; }
+.thumb .yt { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 3px solid #000; border-radius: 8px; }
 .face { margin: 0; text-align: center; }
 .face img { display: block; width: 84px; height: 84px; object-fit: contain; margin: 0 auto; }
 .face figcaption { font: 400 .95rem "Lilita One", Impact, sans-serif; }

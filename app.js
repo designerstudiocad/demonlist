@@ -19,9 +19,9 @@ const pct = req => req === null ? "TBA" : `${req}%`;
 function cards(names) {
   if (!names.length) return `<p class="panel">No levels here yet.</p>`;
   return names.map(([name, pos]) => {
-    const l = LEVELS[name];
+    const l = LEVELS[name], id = ytId(l.video);
     return `<a class="panel card" href="#/level/${encodeURIComponent(name)}">
-      <div class="thumb">${faceImg(pos)}</div>
+      <div class="thumb">${id ? `<img class="yt" src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy">` : faceImg(pos)}</div>
       <div>
         <h2 class="gd">${pos ? `#${pos} – ` : "N/A – "}${nameHtml(name)}</h2>
         <p>published by <b>${esc(l.publisher)}</b></p>
@@ -119,10 +119,10 @@ function levelPage(name) {
   app.innerHTML = `
     <article class="panel center">
       <h1 class="gd">${pos ? `#${pos} – ` : ""}${nameHtml(name)}</h1>
-      ${faceImg(pos)}
+      ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(name)} verification" allowfullscreen></iframe>` : faceImg(pos)}
       ${l.impossible ? `<p class="warn">Impossible due to updates</p>` : ""}
       <p>by <b>${l.creators.map(esc).join(", ")}</b> · published by <b>${esc(l.publisher)}</b> · verified by <b>${esc(l.verifier ?? "TBA")}</b></p>
-      ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(name)} verification" allowfullscreen></iframe>` : `<p class="muted">No verification video yet</p>`}
+      ${id ? "" : l.video ? `<p><a href="${esc(l.video)}" target="_blank" rel="noopener">Verification video</a></p>` : `<p class="muted">No verification video yet</p>`}
       <div class="facts">${facts.map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span>${k === "Level ID" && l.id ? `<button type="button" class="btn" id="copy-id" aria-live="polite">Copy ID</button>` : ""}${k === "Enjoyment" && RATING_BUTTON_ENABLED ? `<button type="button" class="btn" id="rate-open">Submit a rating</button>` : ""}</div>`).join("")}</div>
     </article>
     <section class="panel center">
