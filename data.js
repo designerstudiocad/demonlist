@@ -94,7 +94,7 @@ const LEVELS = {
   "Crimson Chaos": level("IGotSkillz"),
   "BLADK NUTS": level("Beastness09"),
   "DeCode UFO x20": level("IGotSkillz"),
-  "Skillz Challenge 2": level("Beastness09"),
+  "Skillz Challenge 2": level("Beastness09", { id: "84430752" }),
   "Cancer": level("Beastness09", { id: "72272386" }),
   "RIP Michigun 2": level("IGotSkillz"),
   "EEEEEK spooder": level("Beastness09", { id: "85876627" }),
