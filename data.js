@@ -76,7 +76,7 @@ const LEVELS = {
   "TURUESU": level("Beastness09"),
   "wave": level("IGotSkillz"),
   "JA": level("Beastness09"),
-  "Waver Gamer 3": level("Beastness09"),
+  "Waver Gamer 3": level("Beastness09", { id: "87646902" }),
   "Spider Challenge": level("IGotSkillz"),
   "EVW impossible": level("Beastness09"),
   "owie": level("Beastness09"),

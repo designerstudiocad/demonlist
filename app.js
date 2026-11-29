@@ -80,7 +80,7 @@ function levelPage(name) {
       ${l.impossible ? `<p class="warn">Impossible due to updates</p>` : ""}
       <p>by <b>${l.creators.map(esc).join(", ")}</b> · published by <b>${esc(l.publisher)}</b> · verified by <b>${esc(l.verifier ?? "TBA")}</b></p>
       ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(name)} verification" allowfullscreen></iframe>` : `<p class="muted">No verification video yet</p>`}
-      <div class="facts">${facts.map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span></div>`).join("")}</div>
+      <div class="facts">${facts.map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span>${k === "Level ID" && l.id ? `<button type="button" class="btn" id="copy-id" aria-live="polite">Copy ID</button>` : ""}</div>`).join("")}</div>
     </article>
     <section class="panel center">
       <h2 class="gd">Records</h2>
@@ -91,6 +91,12 @@ function levelPage(name) {
       ${records.length ? "" : `<p class="muted">No records yet.</p>`}
     </section>
     ${historySection(name)}`;
+  const copyId = document.getElementById("copy-id");
+  if (copyId) copyId.onclick = () => {
+    // clipboard can be missing or refused; then show the ID to copy by hand
+    const fail = () => prompt("Copy the level ID:", l.id);
+    navigator.clipboard ? navigator.clipboard.writeText(l.id).then(() => copyId.textContent = "Copied!", fail) : fail();
+  };
   app.querySelectorAll(".remove").forEach(b => b.onclick = async () => {
     if (!confirm(`Remove ${b.dataset.who}'s record on ${name}? This can't be undone.`)) return;
     b.disabled = true;
