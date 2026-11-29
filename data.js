@@ -14,6 +14,10 @@ const DATABASE_URL = "https://demonlist-52361-default-rtdb.firebaseio.com";
 // database.rules.json published, or it refuses submissions that include them.
 const ATTEMPTS_ENABLED = true;
 
+// Optional enjoyment rating (/100) on submissions. Same rule as above: publish
+// database.rules.json first, then set this to true.
+const ENJOYMENT_ENABLED = false;
+
 // Gets the "contact ... to fix a mistake" mention and can remove submitted records.
 // Changing this also means changing database.rules.json.
 const ADMIN = "KingPenguin108";
@@ -25,11 +29,11 @@ const LAST_ADDED = { Beastness09: "Smoosh", IGotSkillz: "Unnamed 0", KingPenguin
 
 // The publisher is also the verifier (gets verifier points) unless you set verifier.
 // null = not known yet (shows as TBA). To fill one in, add it to the level:
-//   "Cove": level("Beastness09", { requirement: 55, verifier: "Xriv2o", id: "123", password: "Free copy", video: "https://youtu.be/..." }),
+//   "Cove": level("Beastness09", { requirement: 55, verifier: "Xriv2o", id: "123", video: "https://youtu.be/..." }),
 // requirement = list percent. Until it is set, only 100% records count.
 // More than one creator: { creators: ["A", "B"] }
 const level = (publisher, extra) => ({
-  creators: [publisher], publisher, verifier: publisher, id: null, password: null, requirement: null, video: "", ...extra,
+  creators: [publisher], publisher, verifier: publisher, id: null, requirement: null, video: "", ...extra,
 });
 
 const LEVELS = {

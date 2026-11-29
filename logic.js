@@ -83,13 +83,24 @@ function levelRecords(name, levels, records) {
 
 const validAttempts = n => Number.isInteger(n) && n >= 1 && n <= 10000000;
 
+const validEnjoyment = n => Number.isInteger(n) && n >= 0 && n <= 100;
+
 // Database rows -> records. Anything malformed or for an unknown level is dropped.
 function cleanRecords(data, levels) {
   return Object.entries(data)
     .filter(([, r]) => r && typeof r.player === "string" && r.player.trim() && Object.hasOwn(levels, r.level)
       && Number.isInteger(r.progress) && r.progress >= 1 && r.progress <= 100)
     .map(([id, r]) => ({ id, player: r.player, level: r.level, progress: r.progress,
-      ...(validAttempts(r.attempts) && { attempts: r.attempts }) }));
+      ...(validAttempts(r.attempts) && { attempts: r.attempts }),
+      ...(validEnjoyment(r.enjoyment) && { enjoyment: r.enjoyment }) }));
+}
+
+// A level's average rating. Each player counts once, using their latest rating.
+function enjoymentFor(name, records) {
+  const latest = new Map();
+  for (const r of records) if (r.level === name && validEnjoyment(r.enjoyment)) latest.set(r.player, r.enjoyment);
+  const ratings = [...latest.values()];
+  return { count: ratings.length, average: ratings.length ? round2(ratings.reduce((a, b) => a + b) / ratings.length) : null };
 }
 
 // How many list points an accepted submission adds to its holder's score.
@@ -139,6 +150,7 @@ function checkSubmission(sub, list, levels, records) {
     return min === 100 ? "This level only accepts 100%." : `Progress must be a whole number from ${min} to 100.`;
   }
   if (sub.attempts !== undefined && !validAttempts(sub.attempts)) return "Attempts must be a whole number from 1 to 10,000,000, or left blank.";
+  if (sub.enjoyment !== undefined && !validEnjoyment(sub.enjoyment)) return "Enjoyment must be a whole number from 0 to 100, or left blank.";
   const old = levelRecords(sub.level, levels, records)
     .find(r => r.player.toLowerCase() === sub.player.trim().toLowerCase());
   if (old && old.progress >= sub.progress) return `${old.player} already has ${old.progress}% on this level.`;
@@ -146,5 +158,5 @@ function checkSubmission(sub, list, levels, records) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, cleanRecords, pointsGained, levelRecords, playerStats, checkSubmission };
+  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, cleanRecords, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission };
 }

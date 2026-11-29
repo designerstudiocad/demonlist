@@ -68,7 +68,8 @@ function levelPage(name) {
   if (!Object.hasOwn(LEVELS, name)) return notFound();
   const l = LEVELS[name], pos = LIST.indexOf(name) + 1, id = ytId(l.video);
   const records = levelRecords(name, LEVELS, RECORDS);
-  const facts = [["Level ID", l.id ?? "TBA"], ["Password", l.password ?? "TBA"]];
+  const fun = enjoymentFor(name, RECORDS);
+  const facts = [["Level ID", l.id ?? "TBA"], ["Enjoyment", fun.count ? `${fun.average}/100 (${fun.count} rating${fun.count === 1 ? "" : "s"})` : "No ratings yet"]];
   if (pos) {
     facts.push(["Points (100%)", points(pos, 100, l.requirement)]);
     if (zone(pos) === "main" && l.requirement !== null) facts.push([`Points (${l.requirement}%)`, points(pos, l.requirement, l.requirement)]);
@@ -205,6 +206,7 @@ function submitPage() {
       <label>Record holder<select name="player">${MEMBERS.map(m => `<option ${m === player ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>
       <label>Progress (%)<input name="progress" type="number" min="1" max="100" value="100"></label>
       ${ATTEMPTS_ENABLED ? `<label>Attempts (optional)<input name="attempts" type="number" min="1" step="1"></label>` : ""}
+      ${ENJOYMENT_ENABLED ? `<label>Enjoyment /100 (optional)<input name="enjoyment" type="number" min="0" max="100" step="1"></label>` : ""}
       <button class="btn" id="send">Submit Record</button>
       <p id="error" role="alert"></p>
     </form>
@@ -229,6 +231,8 @@ function submitPage() {
     // a half-typed number reads as "", so ask the input whether it is bad rather than blank
     if (form.elements.attempts?.validity.badInput) sub.attempts = NaN;
     else if (f.attempts) sub.attempts = Number(f.attempts);
+    if (form.elements.enjoyment?.validity.badInput) sub.enjoyment = NaN;
+    else if (f.enjoyment) sub.enjoyment = Number(f.enjoyment);
     send.disabled = true; // no double submits
     error.textContent = "";
     try {

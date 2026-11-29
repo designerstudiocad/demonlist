@@ -17,6 +17,9 @@
         "attempts": {
           ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10000000"
         },
+        "enjoyment": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
         "by": {
           ".validate": "newData.isString() && auth.token.email === newData.val().toLowerCase() + '@demonlist.example.com'"
         },

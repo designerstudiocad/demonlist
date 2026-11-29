@@ -74,6 +74,15 @@ assert.ok(!("attempts" in L.cleanRecords({ a: { ...rows.ok, attempts: "<b>" } },
 assert.strictEqual(L.checkSubmission({ ...sub, attempts: 3 }, ["A"], levels, recs), "");
 for (const attempts of [0, -1, 1.5, NaN, 1e8]) assert.ok(L.checkSubmission({ ...sub, attempts }, ["A"], levels, recs), String(attempts));
 
+const rated = [{ player: "p", level: "A", enjoyment: 40 }, { player: "q", level: "A", enjoyment: 0 },
+  { player: "p", level: "A", enjoyment: 81 }, { player: "r", level: "A" }, { player: "s", level: "B", enjoyment: 100 }];
+assert.deepStrictEqual(L.enjoymentFor("A", rated), { count: 2, average: 40.5 });
+assert.deepStrictEqual(L.enjoymentFor("Z", rated), { count: 0, average: null });
+assert.strictEqual(L.cleanRecords({ a: { ...rows.ok, enjoyment: 0 } }, levels)[0].enjoyment, 0);
+assert.ok(!("enjoyment" in L.cleanRecords({ a: { ...rows.ok, enjoyment: "<b>" } }, levels)[0]));
+assert.strictEqual(L.checkSubmission({ ...sub, enjoyment: 0 }, ["A"], levels, recs), "");
+for (const enjoyment of [-1, 101, 50.5, NaN]) assert.ok(L.checkSubmission({ ...sub, enjoyment }, ["A"], levels, recs), String(enjoyment));
+
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, MEMBERS, LAST_ADDED };")();
 data.CHANGELOG.forEach((c, i) => {
