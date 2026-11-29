@@ -90,7 +90,7 @@ const LEVELS = {
   "Waver Gamer 3": level("Beastness09", { id: "87646902" }),
   "Spider Challenge": level("IGotSkillz"),
   "EVW impossible": level("Beastness09"),
-  "owie": level("Beastness09"),
+  "owie": level("Beastness09", { id: "84455753" }),
   "Mini Processing": level("Beastness09"),
   "id search 1": level("Beastness09"),
   "Moi Challenge 2": level("Beastness09"),
