@@ -53,7 +53,7 @@ const LEVELS = {
   "EVW Challenge": level("IGotSkillz"),
   "Crystallize Layout": level("IGotSkillz"),
   "A C E R": level("IGotSkillz"),
-  "shipcube": level("Beastness09"),
+  "shipcube": level("Beastness09", { verifier: "IGotSkillz" }),
   "Ez Wave Challenge": level("IGotSkillz"),
   "Landy Windscape": level("Beastness09"),
   "Challenge af": level("IGotSkillz"),
@@ -196,4 +196,5 @@ const CHANGELOG = [
 // A level's verifier is counted as 100% automatically.
 const RECORDS = [
   { player: "Xriv2o", level: "Waver Gamer 3", progress: 100 },
+  { player: "Beastness09", level: "shipcube", progress: 100 },
 ];
