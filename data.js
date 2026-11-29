@@ -19,17 +19,16 @@ const MEMBERS = ["Beastness09", "IGotSkillz", "KingPenguin108", "Xriv2o"];
 
 const LAST_ADDED = { Beastness09: "Smoosh", IGotSkillz: "Unnamed 0", KingPenguin108: null, Xriv2o: null };
 
+// The publisher is also the verifier (gets verifier points) unless you set verifier.
 // null = not known yet (shows as TBA). To fill one in, add it to the level:
 //   "Cove": level("Beastness09", { requirement: 55, verifier: "Xriv2o", id: "123", password: "Free copy", video: "https://youtu.be/..." }),
 // requirement = list percent. Until it is set, only 100% records count.
 // More than one creator: { creators: ["A", "B"] }
 const level = (publisher, extra) => ({
-  creators: [publisher], publisher, verifier: null, id: null, password: null, requirement: null, video: "", ...extra,
+  creators: [publisher], publisher, verifier: publisher, id: null, password: null, requirement: null, video: "", ...extra,
 });
 
 const LEVELS = {
-  "Alphabet Y Fixed Ver": level("IGotSkillz", { impossible: true, outsideVerified: true }),
-  "Skillzopolis 2": level("IGotSkillz", { impossible: true, outsideVerified: true }),
   "Titan Travel": level("IGotSkillz"),
   "Kysf Challenge": level("IGotSkillz"),
   "Terrible Challenge": level("Beastness09"),
@@ -109,8 +108,6 @@ const LEVELS = {
 // started: add changes to CHANGELOG below instead.
 const START_DATE = "2026-11-27"; // import date; real add dates are unknown
 const START = [
-  "Alphabet Y Fixed Ver",
-  "Skillzopolis 2",
   "Titan Travel",
   "Kysf Challenge",
   "Terrible Challenge",

@@ -95,7 +95,6 @@ input, select, textarea { display: block; width: 100%; margin-top: 4px; padding:
 #players button { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; font: 700 1rem Nunito, sans-serif; color: #fff; background: none; border: 0; border-radius: 8px; cursor: pointer; }
 #players button:hover, #players button.on { background: #ffffff2b; }
 
-.gd .outside, .outside { color: #4da3ff; }
 .card .warn, .warn { color: #ff8a8a; font-weight: 900; font-size: .9rem; }
 
 .up { color: #7dff3a; font-weight: 900; }

@@ -12,7 +12,7 @@ function faceImg(pos, total = LIST.length) {
   return `<figure class="face"><img src="faces/${file}.png" alt="" width="84" height="84"><figcaption>${label}</figcaption></figure>`;
 }
 
-const nameHtml = name => `<span class="${LEVELS[name].outsideVerified ? "outside" : ""}">${esc(name)}</span>${LEVELS[name].impossible ? "*" : ""}`;
+const nameHtml = name => `${esc(name)}${LEVELS[name].impossible ? "*" : ""}`;
 const pct = req => req === null ? "TBA" : `${req}%`;
 
 function cards(names, total = LIST.length) {
@@ -52,7 +52,6 @@ function listPage(tab = "main") {
           <li>Sign in to submit. Records show up right away.</li>
           <li>Made a mistake? Contact ${esc(ADMIN)}.</li>
           <li>Until a level's list percent is set (TBA), only 100% counts.</li>
-          <li><span class="outside">Blue name</span>: verified by someone outside the group.</li>
           <li><b>*</b> Impossible due to updates.</li>
         </ul>
         <a class="btn" href="#/submit">Submit a record</a>
@@ -79,7 +78,7 @@ function levelPage(name) {
       <h1 class="gd">${pos ? `#${pos} – ` : ""}${nameHtml(name)}</h1>
       ${faceImg(pos)}
       ${l.impossible ? `<p class="warn">Impossible due to updates</p>` : ""}
-      <p>by <b>${l.creators.map(esc).join(", ")}</b> · published by <b>${esc(l.publisher)}</b> · verified by <b>${esc(l.verifier ?? (l.outsideVerified ? "someone outside the group (name TBA)" : "TBA"))}</b></p>
+      <p>by <b>${l.creators.map(esc).join(", ")}</b> · published by <b>${esc(l.publisher)}</b> · verified by <b>${esc(l.verifier ?? "TBA")}</b></p>
       ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(name)} verification" allowfullscreen></iframe>` : `<p class="muted">No verification video yet</p>`}
       <div class="facts">${facts.map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span></div>`).join("")}</div>
     </article>
