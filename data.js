@@ -31,7 +31,7 @@ const RECORD_VIDEO_ENABLED = true;
 
 // List percent on verifications (set by the verifier only). Publish database.rules.json
 // first, then set this to true.
-const LIST_PERCENT_ENABLED = false;
+const LIST_PERCENT_ENABLED = true;
 
 // Gets the "contact ... to fix a mistake" mention and can remove submitted records.
 // Changing this also means changing database.rules.json.
