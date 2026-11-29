@@ -92,6 +92,7 @@ function cleanRecords(data, levels) {
       && Number.isInteger(r.progress) && r.progress >= 1 && r.progress <= 100)
     .map(([id, r]) => ({ id, player: r.player, level: r.level, progress: r.progress,
       ...(validAttempts(r.attempts) && { attempts: r.attempts }),
+      ...(r.video && validVideo(r.video) && { video: r.video }),
       ...(validEnjoyment(r.enjoyment) && { enjoyment: r.enjoyment, at: Number(r.at) || 0 }) }));
 }
 
@@ -249,6 +250,7 @@ function checkSubmission(sub, list, levels, records) {
   }
   if (sub.attempts !== undefined && !validAttempts(sub.attempts)) return "Attempts must be a whole number from 1 to 10,000,000, or left blank.";
   if (sub.enjoyment !== undefined && !validEnjoyment(sub.enjoyment)) return "Enjoyment must be a whole number from 1 to 100, or left blank.";
+  if (sub.video && !validVideo(sub.video)) return "The video must be a link starting with http:// or https://, or left blank.";
   const old = levelRecords(sub.level, levels, records)
     .find(r => r.player.toLowerCase() === sub.player.trim().toLowerCase());
   if (old && old.progress >= sub.progress) return `${old.player} already has ${old.progress}% on this level.`;

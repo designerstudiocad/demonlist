@@ -4,6 +4,7 @@ const LIST = listAt(CHANGELOG); // rebuilt in place when verifications are place
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const levelLink = (name, pos) => `<a class="${zone(pos)}" href="#/level/${encodeURIComponent(name)}">${esc(name)}</a>`;
 const ytId = url => (url || "").match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/)?.[1];
+const videoLink = url => /^https?:/i.test(url || "") ? `<a href="${esc(url)}" target="_blank" rel="noopener">Watch</a>` : "-";
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
 
 // Real GD difficulty face, picked by list position (see faceFor in logic.js).
@@ -127,8 +128,8 @@ function levelPage(name) {
     <section class="panel center">
       <h2 class="gd">Records</h2>
       <p class="muted">${!pos ? (l.unranked ? `Unranked: ${esc(l.unranked)}` : "This level is not on the list.") : l.impossible ? "No new records: impossible due to updates." : minProgress(pos, l.requirement) === null ? "No new records are accepted." : `${minProgress(pos, l.requirement)}% or better to qualify`}</p>
-      <table><tr><th>Record holder</th><th>Progress</th><th>Points</th>${ATTEMPTS_ENABLED ? "<th>Attempts</th>" : ""}${player === ADMIN ? "<th>Fix</th>" : ""}</tr>
-      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td><td>${pos ? points(pos, r.progress, l.requirement) : 0}</td>${ATTEMPTS_ENABLED ? `<td>${r.attempts ? Number(r.attempts).toLocaleString("en-US") : "-"}</td>` : ""}${player !== ADMIN ? "" : `<td>${r.id ? `<button class="remove" data-id="${esc(r.id)}" data-who="${esc(r.player)}">Remove</button>` : "-"}</td>`}</tr>`).join("")}
+      <table><tr><th>Record holder</th><th>Progress</th><th>Points</th>${ATTEMPTS_ENABLED ? "<th>Attempts</th>" : ""}${RECORD_VIDEO_ENABLED ? "<th>Video</th>" : ""}${player === ADMIN ? "<th>Fix</th>" : ""}</tr>
+      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td><td>${pos ? points(pos, r.progress, l.requirement) : 0}</td>${ATTEMPTS_ENABLED ? `<td>${r.attempts ? Number(r.attempts).toLocaleString("en-US") : "-"}</td>` : ""}${RECORD_VIDEO_ENABLED ? `<td>${videoLink(r.video)}</td>` : ""}${player !== ADMIN ? "" : `<td>${r.id ? `<button class="remove" data-id="${esc(r.id)}" data-who="${esc(r.player)}">Remove</button>` : "-"}</td>`}</tr>`).join("")}
       </table>
       ${records.length ? "" : `<p class="muted">No records yet.</p>`}
     </section>
@@ -255,6 +256,7 @@ function submitPage() {
       <label>Record holder<select name="player">${MEMBERS.map(m => `<option ${m === player ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>
       <label>Progress (%)<input name="progress" type="number" min="1" max="100" value="100"></label>
       ${ATTEMPTS_ENABLED ? `<label>Attempts (optional)<input name="attempts" type="number" min="1" step="1"></label>` : ""}
+      ${RECORD_VIDEO_ENABLED ? `<label>Completion video link (optional)<input name="video" type="url" maxlength="300" placeholder="https://youtu.be/…"></label>` : ""}
       ${ENJOYMENT_ENABLED ? `<label>Enjoyment 1–100 (optional)<input name="enjoyment" type="number" min="1" max="100" step="1" aria-describedby="rating-hint"></label><p class="muted" id="rating-hint">${RATING_HINT}</p>` : ""}
       <button class="btn" id="send">Submit Record</button>
       <p id="error" role="alert"></p>
@@ -277,6 +279,7 @@ function submitPage() {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(form));
     const sub = { level: f.level || "", player: f.player, progress: Number(f.progress) };
+    if (f.video?.trim()) sub.video = f.video.trim();
     // a half-typed number reads as "", so ask the input whether it is bad rather than blank
     if (form.elements.attempts?.validity.badInput) sub.attempts = NaN;
     else if (f.attempts) sub.attempts = Number(f.attempts);

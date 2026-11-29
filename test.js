@@ -121,6 +121,12 @@ for (const bad of [{ name: "" }, { name: "a" }, { enjoyment: NaN }, { video: "no
   assert.ok(L.checkVerification({ ...good, ...bad }, ["A"], ["999"], 4), JSON.stringify(bad));
 }
 
+assert.strictEqual(L.cleanRecords({ a: { ...rows.ok, video: "https://youtu.be/x" } }, levels)[0].video, "https://youtu.be/x");
+for (const video of ["javascript:alert(1)", "", 7]) assert.ok(!("video" in L.cleanRecords({ a: { ...rows.ok, video } }, levels)[0]), String(video));
+assert.strictEqual(L.checkSubmission({ ...sub, video: "" }, ["A"], levels, recs), "");
+assert.strictEqual(L.checkSubmission({ ...sub, video: "https://youtu.be/x" }, ["A"], levels, recs), "");
+assert.ok(L.checkSubmission({ ...sub, video: "javascript:alert(1)" }, ["A"], levels, recs));
+
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();
 data.CHANGELOG.forEach((c, i) => {

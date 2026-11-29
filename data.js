@@ -25,6 +25,10 @@ const RATING_BUTTON_ENABLED = true;
 // database.rules.json first, then set this to true.
 const VERIFICATIONS_ENABLED = true;
 
+// Optional completion video link on record submissions. Publish database.rules.json
+// first, then set this to true.
+const RECORD_VIDEO_ENABLED = false;
+
 // Gets the "contact ... to fix a mistake" mention and can remove submitted records.
 // Changing this also means changing database.rules.json.
 const ADMIN = "KingPenguin108";
@@ -211,6 +215,7 @@ const CHANGELOG = [
 
 // Records submitted on the site are saved in the database, not here. This is only for
 // records you want to add by hand, e.g. { player: "Xriv2o", level: "Cove", progress: 100 },
+// optionally with  video: "https://youtu.be/..."
 // A level's verifier is counted as 100% automatically.
 const RECORDS = [
   { player: "Xriv2o", level: "Waver Gamer 3", progress: 100 },

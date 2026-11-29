@@ -60,9 +60,9 @@ async function writeRecord(path, options) {
   if (!res.ok) throw new Error(res.status === 401 ? "The database refused that. Tell " + ADMIN + "." : "Couldn't save. Try again.");
 }
 
-const saveRecord = ({ player: holder, level, progress, attempts, enjoyment }) => writeRecord("records", {
+const saveRecord = ({ player: holder, level, progress, video, attempts, enjoyment }) => writeRecord("records", {
   method: "POST",
-  body: JSON.stringify({ player: holder, level, progress, attempts, enjoyment, by: player, at: { ".sv": "timestamp" } }),
+  body: JSON.stringify({ player: holder, level, progress, video, attempts, enjoyment, by: player, at: { ".sv": "timestamp" } }),
 });
 
 const deleteRecord = id => writeRecord(`records/${encodeURIComponent(id)}`, { method: "DELETE" });

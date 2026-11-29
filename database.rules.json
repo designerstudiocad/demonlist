@@ -26,6 +26,9 @@
         "at": {
           ".validate": "newData.val() === now"
         },
+        "video": {
+          ".validate": "newData.isString() && newData.val().length <= 300 && newData.val().beginsWith('http')"
+        },
         "$other": {
           ".validate": false
         }
