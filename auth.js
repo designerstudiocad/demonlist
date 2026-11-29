@@ -13,6 +13,7 @@ const AUTH_ERRORS = {
   WEAK_PASSWORD: "Use at least 6 characters.",
   TOO_MANY_ATTEMPTS_TRY_LATER: "Too many tries. Wait a few minutes and try again.",
   OPERATION_NOT_ALLOWED: "Sign-in isn't switched on yet. Tell the list owner.",
+  PASSWORD_LOGIN_DISABLED: "Sign-in isn't switched on yet. Tell the list owner.",
 };
 
 // localStorage can be blocked (private windows); then you just sign in again next visit.

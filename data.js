@@ -4,7 +4,7 @@
 
 // Sign-in: paste the Web API key from your Firebase project here (it is meant to be
 // public). While this is "", the site has no sign-in.
-const FIREBASE_API_KEY = "";
+const FIREBASE_API_KEY = "AIzaSyAh9PvfFrlxrdpolgq305xGSGPgBoWE_kM";
 
 // The four members. They show in the Stats Viewer even with 0 points.
 const MEMBERS = ["Beastness09", "IGotSkillz", "KingPenguin108", "Xriv2o"];
