@@ -36,7 +36,7 @@ const LIST_PERCENT_ENABLED = true;
 // Players removing their own submissions (nobody can remove anyone else's). Publish
 // database.rules.json first, then set this to true. Until then only ADMIN's own buttons
 // show, because the old database rules refuse everyone else.
-const OWN_REMOVE_ENABLED = false;
+const OWN_REMOVE_ENABLED = true;
 
 // The name in the "contact ... to fix a mistake" messages.
 const ADMIN = "KingPenguin108";
