@@ -23,7 +23,7 @@ const RATING_BUTTON_ENABLED = true;
 
 // Verifications (new levels with 72 hours of placement suggestions). Publish
 // database.rules.json first, then set this to true.
-const VERIFICATIONS_ENABLED = false;
+const VERIFICATIONS_ENABLED = true;
 
 // Gets the "contact ... to fix a mistake" mention and can remove submitted records.
 // Changing this also means changing database.rules.json.
