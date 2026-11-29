@@ -26,26 +26,16 @@ function points(pos, progress, req) {
   return round2(fullPoints(pos) * 5 ** ((progress - req) / (100 - req)) / 10);
 }
 
-// Difficulty faces by list position. #1-28 are fixed bands; everything from #29 down is
-// split evenly from Medium Demon to Easy (leftovers go to the harder faces).
-const TOP_FACES = [ // [last position, file in faces/, name]
+// Difficulty faces by list position: [last position with this face, file in faces/, name].
+// Bands were chosen by the group; edit the numbers to move them.
+const FACES = [
   [10, "demon-extreme", "Extreme Demon"], [19, "demon-insane", "Insane Demon"], [28, "demon-hard", "Hard Demon"],
-];
-const LOWER_FACES = [
-  ["demon-medium", "Medium Demon"], ["demon-easy", "Easy Demon"], ["insane", "Insane"],
-  ["harder", "Harder"], ["hard", "Hard"], ["normal", "Normal"], ["easy", "Easy"],
+  [34, "demon-medium", "Medium Demon"], [40, "demon-easy", "Easy Demon"], [46, "insane", "Insane"],
+  [52, "harder", "Harder"], [65, "hard", "Hard"], [67, "normal", "Normal"], [Infinity, "easy", "Easy"],
 ];
 const UNRANKED_FACE = ["unrated", "N/A"];
 
-function faceFor(pos, total) {
-  if (!pos) return UNRANKED_FACE;
-  const top = TOP_FACES.find(f => pos <= f[0]);
-  if (top) return top.slice(1);
-  const count = total - TOP_FACES.at(-1)[0];
-  let end = TOP_FACES.at(-1)[0];
-  return LOWER_FACES.find((_, i) => pos <= (end += Math.floor(count / LOWER_FACES.length) + (i < count % LOWER_FACES.length ? 1 : 0)))
-    ?? LOWER_FACES.at(-1);
-}
+const faceFor = pos => pos ? FACES.find(f => pos <= f[0]).slice(1) : UNRANKED_FACE;
 
 // Replay history up to and including `date` (YYYY-MM-DD). No date = today's list.
 function listAt(changelog, date = "9999-12-31") {
@@ -156,5 +146,5 @@ function checkSubmission(sub, list, levels, records) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { zone, minProgress, points, TOP_FACES, LOWER_FACES, faceFor, listAt, positionHistory, cleanRecords, pointsGained, levelRecords, playerStats, checkSubmission };
+  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, cleanRecords, pointsGained, levelRecords, playerStats, checkSubmission };
 }

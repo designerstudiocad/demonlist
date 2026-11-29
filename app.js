@@ -7,20 +7,20 @@ const ytId = url => (url || "").match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
 
 // Real GD difficulty face, picked by list position (see faceFor in logic.js).
-function faceImg(pos, total = LIST.length) {
-  const [file, label] = faceFor(pos, total);
+function faceImg(pos) {
+  const [file, label] = faceFor(pos);
   return `<figure class="face"><img src="faces/${file}.png" alt="" width="84" height="84"><figcaption>${label}</figcaption></figure>`;
 }
 
 const nameHtml = name => `${esc(name)}${LEVELS[name].impossible ? "*" : ""}`;
 const pct = req => req === null ? "TBA" : `${req}%`;
 
-function cards(names, total = LIST.length) {
+function cards(names) {
   if (!names.length) return `<p class="panel">No levels here yet.</p>`;
   return names.map(([name, pos]) => {
     const l = LEVELS[name];
     return `<a class="panel card" href="#/level/${encodeURIComponent(name)}">
-      <div class="thumb">${faceImg(pos, total)}</div>
+      <div class="thumb">${faceImg(pos)}</div>
       <div>
         <h2 class="gd">${pos ? `#${pos} – ` : "N/A – "}${nameHtml(name)}</h2>
         <p>published by <b>${esc(l.publisher)}</b></p>
@@ -181,10 +181,7 @@ function timeMachinePage() {
     </div>
     <div id="then"></div>`;
   const input = document.getElementById("date");
-  const render = () => {
-    const then = listAt(CHANGELOG, input.value || today());
-    document.getElementById("then").innerHTML = cards(then.map((n, i) => [n, i + 1]), then.length);
-  };
+  const render = () => document.getElementById("then").innerHTML = cards(listAt(CHANGELOG, input.value || today()).map((n, i) => [n, i + 1]));
   input.oninput = render;
   render();
 }
