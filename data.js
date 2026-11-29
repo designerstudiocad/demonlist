@@ -19,7 +19,7 @@ const ATTEMPTS_ENABLED = true;
 const ENJOYMENT_ENABLED = true;
 
 // "Submit a rating" button on level pages. Same rule: publish database.rules.json first.
-const RATING_BUTTON_ENABLED = false;
+const RATING_BUTTON_ENABLED = true;
 
 // Gets the "contact ... to fix a mistake" mention and can remove submitted records.
 // Changing this also means changing database.rules.json.
