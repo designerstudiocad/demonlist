@@ -182,6 +182,6 @@ const CHANGELOG = [
   ...START.map((name, i) => ({ date: START_DATE, level: name, to: i + 1 })),
 ];
 
-// Accepted records, e.g. { player: "Xriv2o", level: "Cove", progress: 100, video: "https://youtu.be/..." },
+// Accepted records, e.g. { player: "Xriv2o", level: "Cove", progress: 100 },
 // A level's verifier is counted as 100% automatically.
 const RECORDS = [];

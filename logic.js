@@ -91,7 +91,6 @@ function checkSubmission(sub, list, levels, records) {
   if (!Number.isInteger(sub.progress) || sub.progress < min || sub.progress > 100) {
     return min === 100 ? "This level only accepts 100%." : `Progress must be a whole number from ${min} to 100.`;
   }
-  if (!/^https?:\/\/\S+\.\S+$/i.test(sub.video.trim())) return "Add a video link starting with http:// or https://.";
   const old = levelRecords(sub.level, levels, records)
     .find(r => r.player.toLowerCase() === sub.player.trim().toLowerCase());
   if (old && old.progress >= sub.progress) return `${old.player} already has ${old.progress}% on this level.`;

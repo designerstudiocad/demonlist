@@ -4,7 +4,6 @@ const LIST = listAt(CHANGELOG);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const levelLink = (name, pos) => `<a class="${zone(pos)}" href="#/level/${encodeURIComponent(name)}">${esc(name)}</a>`;
 const ytId = url => (url || "").match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/)?.[1];
-const videoLink = url => /^https?:/i.test(url || "") ? `<a href="${esc(url)}" target="_blank" rel="noopener">Video</a>` : "-";
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
 
 // Our own demon face, drawn here so there are no image files.
@@ -51,7 +50,6 @@ function listPage(tab = "main") {
           <li><b>Main List</b> (#1–${MAIN_END}): records count from the level's list percent.</li>
           <li><b>Extended List</b> (#${MAIN_END + 1}–${EXTENDED_END}): only 100% counts.</li>
           <li><b>Legacy List</b> (#${EXTENDED_END + 1}+): no new records, no points.</li>
-          <li>Every record needs video proof.</li>
           <li>No hacks, noclip or other cheats.</li>
           <li>Until a level's list percent is set (TBA), only 100% counts.</li>
           <li><span class="outside">Blue name</span>: verified by someone outside the group.</li>
@@ -87,8 +85,8 @@ function levelPage(name) {
     <section class="panel center">
       <h2 class="gd">Records</h2>
       <p class="muted">${!pos ? (l.unranked ? `Unranked: ${esc(l.unranked)}` : "This level is not on the list.") : l.impossible ? "No new records: impossible due to updates." : minProgress(pos, l.requirement) === null ? "No new records are accepted." : `${minProgress(pos, l.requirement)}% or better to qualify`}</p>
-      <table><tr><th>Record holder</th><th>Progress</th><th>Points</th><th>Proof</th></tr>
-      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td><td>${pos ? points(pos, r.progress, l.requirement) : 0}</td><td>${videoLink(r.video)}</td></tr>`).join("")}
+      <table><tr><th>Record holder</th><th>Progress</th><th>Points</th></tr>
+      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td><td>${pos ? points(pos, r.progress, l.requirement) : 0}</td></tr>`).join("")}
       </table>
       ${records.length ? "" : `<p class="muted">No records yet.</p>`}
     </section>`;
@@ -163,7 +161,6 @@ function submitPage() {
       <p class="muted" id="need"></p>
       <label>Record holder<input name="player" maxlength="30" value="${esc(player ?? "")}"></label>
       <label>Progress (%)<input name="progress" type="number" min="1" max="100" value="100"></label>
-      <label>Video proof<input name="video" type="url" placeholder="https://youtu.be/…"></label>
       <label>Notes (optional)<textarea name="notes" maxlength="500" rows="2"></textarea></label>
       <button class="btn">Create submission</button>
       <p id="error" role="alert"></p>
@@ -185,10 +182,10 @@ function submitPage() {
   form.onsubmit = e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(form));
-    const sub = { level: f.level || "", player: f.player.trim(), progress: Number(f.progress), video: f.video.trim() };
+    const sub = { level: f.level || "", player: f.player.trim(), progress: Number(f.progress) };
     error.textContent = checkSubmission(sub, LIST, LEVELS, RECORDS);
     result.hidden = !!error.textContent;
-    message.value = `NEW RECORD SUBMISSION\nLevel: ${sub.level}\nPlayer: ${sub.player}\nProgress: ${sub.progress}%\nVideo: ${sub.video}` + (f.notes.trim() ? `\nNotes: ${f.notes.trim()}` : "");
+    message.value = `NEW RECORD SUBMISSION\nLevel: ${sub.level}\nPlayer: ${sub.player}\nProgress: ${sub.progress}%` + (f.notes.trim() ? `\nNotes: ${f.notes.trim()}` : "");
   };
   copy.onclick = () => {
     // clipboard API can be missing or refused; then select the text for a manual copy

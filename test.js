@@ -31,9 +31,9 @@ assert.strictEqual(stats.find(s => s.name === "p").score, 250); // best record o
 assert.strictEqual(stats.find(s => s.name === "v").rank, 1);    // verifier scores, ties share rank
 assert.strictEqual(stats.find(s => s.name === "x").score, 0);   // creating gives no points
 
-const sub = { level: "A", player: "new", progress: 50, video: "https://youtu.be/x" };
+const sub = { level: "A", player: "new", progress: 50 };
 assert.strictEqual(L.checkSubmission(sub, ["A"], levels, recs), "");
-for (const bad of [{ progress: 49 }, { progress: 101 }, { progress: NaN }, { video: "nope" }, { player: " " }, { player: "P" }, { level: "Z" }]) {
+for (const bad of [{ progress: 49 }, { progress: 101 }, { progress: NaN }, { player: " " }, { player: "P" }, { level: "Z" }]) {
   assert.ok(L.checkSubmission({ ...sub, ...bad }, ["A"], levels, recs), JSON.stringify(bad));
 }
 
