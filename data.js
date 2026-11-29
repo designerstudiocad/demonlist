@@ -198,6 +198,8 @@ const CHANGELOG = [
   ...START.map((name, i) => ({ date: START_DATE, level: name, to: i + 1 })),
   { date: "2026-11-28", level: "DeCode UFO x20", to: null },
   { date: "2026-11-28", level: "Unoriginal Tride Cha", to: null },
+  { date: "2026-11-29", level: "50K", to: null },
+  { date: "2026-11-29", level: "chal swap w skilazzz", to: null },
 ];
 
 // Records submitted on the site are saved in the database, not here. This is only for

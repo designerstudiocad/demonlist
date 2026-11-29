@@ -29,10 +29,10 @@ assert.deepStrictEqual(brief(L.positionHistory(log, "A")), ["01  1 added A", "02
 assert.deepStrictEqual(brief(L.positionHistory(log, "B")), ["02  1 added B", "03 1 2 moved A", "04 2  removed B"]);
 assert.deepStrictEqual(L.positionHistory(log, "Z"), []);
 
-const tiers = Array.from({ length: 66 }, (_, i) => L.faceFor(i + 1)[1]);
+const tiers = Array.from({ length: 64 }, (_, i) => L.faceFor(i + 1)[1]);
 const bands = tiers.reduce((out, t, i) => { out.at(-1)?.[0] === t ? out.at(-1)[2] = i + 1 : out.push([t, i + 1, i + 1]); return out; }, []);
-assert.deepStrictEqual(bands.map(b => b.join(" ")), ["Extreme Demon 1 10", "Insane Demon 11 18", "Hard Demon 19 27",
-  "Medium Demon 28 33", "Easy Demon 34 39", "Insane 40 45", "Harder 46 51", "Hard 52 63", "Normal 64 65", "Easy 66 66"]);
+assert.deepStrictEqual(bands.map(b => b.join(" ")), ["Extreme Demon 1 9", "Insane Demon 10 17", "Hard Demon 18 26",
+  "Medium Demon 27 32", "Easy Demon 33 38", "Insane 39 44", "Harder 45 50", "Hard 51 61", "Normal 62 63", "Easy 64 64"]);
 assert.strictEqual(L.faceFor(500)[1], "Easy");
 assert.strictEqual(L.faceFor(0)[1], "N/A");
 for (const [file] of [...L.FACES.map(f => f.slice(1)), ["unrated"]]) assert.ok(fs.existsSync(`${__dirname}/faces/${file}.png`), file);

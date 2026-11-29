@@ -52,7 +52,6 @@ function listPage(tab = "main") {
           <li>Sign in to submit. Records show up right away.</li>
           <li>Made a mistake? Contact ${esc(ADMIN)}.</li>
           <li>Until a level's list percent is set (TBA), only 100% counts.</li>
-          <li><b>*</b> Impossible due to updates.</li>
         </ul>
         <a class="btn" href="#/submit">Submit a record</a>
       </aside>
