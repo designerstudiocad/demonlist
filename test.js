@@ -31,7 +31,7 @@ assert.deepStrictEqual(L.positionHistory(log, "Z"), []);
 
 const tiers = Array.from({ length: 68 }, (_, i) => L.faceFor(i + 1, 68)[1]);
 const bands = tiers.reduce((out, t, i) => { out.at(-1)?.[0] === t ? out.at(-1)[2] = i + 1 : out.push([t, i + 1, i + 1]); return out; }, []);
-assert.deepStrictEqual(bands.map(b => b.join(" ")), ["Extreme Demon 1 9", "Hard Demon 10 18", "Easy Demon 19 27", "Insane 28 28",
+assert.deepStrictEqual(bands.map(b => b.join(" ")), ["Extreme Demon 1 10", "Insane Demon 11 19", "Hard Demon 20 28",
   "Medium Demon 29 34", "Easy Demon 35 40", "Insane 41 46", "Harder 47 52", "Hard 53 58", "Normal 59 63", "Easy 64 68"]);
 assert.strictEqual(L.faceFor(0, 68)[1], "N/A");
 for (const [file] of [...L.TOP_FACES.map(f => f.slice(1)), ...L.LOWER_FACES, ["unrated"]]) assert.ok(fs.existsSync(`${__dirname}/faces/${file}.png`), file);

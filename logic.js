@@ -29,8 +29,7 @@ function points(pos, progress, req) {
 // Difficulty faces by list position. #1-28 are fixed bands; everything from #29 down is
 // split evenly from Medium Demon to Easy (leftovers go to the harder faces).
 const TOP_FACES = [ // [last position, file in faces/, name]
-  [9, "demon-extreme", "Extreme Demon"], [18, "demon-hard", "Hard Demon"],
-  [27, "demon-easy", "Easy Demon"], [28, "insane", "Insane"],
+  [10, "demon-extreme", "Extreme Demon"], [19, "demon-insane", "Insane Demon"], [28, "demon-hard", "Hard Demon"],
 ];
 const LOWER_FACES = [
   ["demon-medium", "Medium Demon"], ["demon-easy", "Easy Demon"], ["insane", "Insane"],
