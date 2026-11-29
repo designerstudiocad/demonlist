@@ -14,6 +14,9 @@
         "progress": {
           ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
         },
+        "attempts": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10000000"
+        },
         "by": {
           ".validate": "newData.isString() && auth.token.email === newData.val().toLowerCase() + '@demonlist.example.com'"
         },

@@ -29,13 +29,12 @@ assert.deepStrictEqual(brief(L.positionHistory(log, "A")), ["01  1 added A", "02
 assert.deepStrictEqual(brief(L.positionHistory(log, "B")), ["02  1 added B", "03 1 2 moved A", "04 2  removed B"]);
 assert.deepStrictEqual(L.positionHistory(log, "Z"), []);
 
-const tiers = n => Array.from({ length: n }, (_, i) => L.faceFor(i + 1, n)[1]);
-assert.deepStrictEqual(L.FACES.map(f => tiers(70).filter(t => t === f[1]).length), [9, 9, 9, 9, 9, 9, 8, 8]);
-assert.strictEqual(tiers(70)[0], "Extreme Demon");
-assert.strictEqual(tiers(70)[69], "Easy");
-assert.deepStrictEqual(tiers(3), ["Extreme Demon", "Hard Demon", "Easy Demon"]);
-assert.strictEqual(L.faceFor(0, 70)[1], "N/A");
-for (const [file] of [...L.FACES, ["unrated"]]) assert.ok(fs.existsSync(`${__dirname}/faces/${file}.png`), file);
+const tiers = Array.from({ length: 68 }, (_, i) => L.faceFor(i + 1, 68)[1]);
+const bands = tiers.reduce((out, t, i) => { out.at(-1)?.[0] === t ? out.at(-1)[2] = i + 1 : out.push([t, i + 1, i + 1]); return out; }, []);
+assert.deepStrictEqual(bands.map(b => b.join(" ")), ["Extreme Demon 1 9", "Hard Demon 10 18", "Easy Demon 19 27", "Insane 28 28",
+  "Medium Demon 29 34", "Easy Demon 35 40", "Insane 41 46", "Harder 47 52", "Hard 53 58", "Normal 59 63", "Easy 64 68"]);
+assert.strictEqual(L.faceFor(0, 68)[1], "N/A");
+for (const [file] of [...L.TOP_FACES.map(f => f.slice(1)), ...L.LOWER_FACES, ["unrated"]]) assert.ok(fs.existsSync(`${__dirname}/faces/${file}.png`), file);
 
 const levels = { A: { creators: ["x"], publisher: "x", verifier: "v", requirement: 50 } };
 const recs = [{ player: "p", level: "A", progress: 100 }, { player: "p", level: "A", progress: 60 }];
@@ -68,6 +67,11 @@ assert.deepStrictEqual(L.cleanRecords(rows, levels), [{ id: "ok", player: "p", l
 const run = { level: "A", player: "n", progress: 100 };
 assert.strictEqual(L.pointsGained(run, ["A"], levels, []), 250);
 assert.strictEqual(L.pointsGained(run, ["A"], levels, [{ player: "n", level: "A", progress: 50 }]), 225);
+
+assert.strictEqual(L.cleanRecords({ a: { ...rows.ok, attempts: 512 } }, levels)[0].attempts, 512);
+assert.ok(!("attempts" in L.cleanRecords({ a: { ...rows.ok, attempts: "<b>" } }, levels)[0]));
+assert.strictEqual(L.checkSubmission({ ...sub, attempts: 3 }, ["A"], levels, recs), "");
+for (const attempts of [0, -1, 1.5, NaN, 1e8]) assert.ok(L.checkSubmission({ ...sub, attempts }, ["A"], levels, recs), String(attempts));
 
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, MEMBERS, LAST_ADDED };")();

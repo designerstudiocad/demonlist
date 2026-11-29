@@ -85,8 +85,8 @@ function levelPage(name) {
     <section class="panel center">
       <h2 class="gd">Records</h2>
       <p class="muted">${!pos ? (l.unranked ? `Unranked: ${esc(l.unranked)}` : "This level is not on the list.") : l.impossible ? "No new records: impossible due to updates." : minProgress(pos, l.requirement) === null ? "No new records are accepted." : `${minProgress(pos, l.requirement)}% or better to qualify`}</p>
-      <table><tr><th>Record holder</th><th>Progress</th><th>Points</th>${player === ADMIN ? "<th>Fix</th>" : ""}</tr>
-      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td><td>${pos ? points(pos, r.progress, l.requirement) : 0}</td>${player !== ADMIN ? "" : `<td>${r.id ? `<button class="remove" data-id="${esc(r.id)}" data-who="${esc(r.player)}">Remove</button>` : "-"}</td>`}</tr>`).join("")}
+      <table><tr><th>Record holder</th><th>Progress</th><th>Points</th>${ATTEMPTS_ENABLED ? "<th>Attempts</th>" : ""}${player === ADMIN ? "<th>Fix</th>" : ""}</tr>
+      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td><td>${pos ? points(pos, r.progress, l.requirement) : 0}</td>${ATTEMPTS_ENABLED ? `<td>${r.attempts ? Number(r.attempts).toLocaleString("en-US") : "-"}</td>` : ""}${player !== ADMIN ? "" : `<td>${r.id ? `<button class="remove" data-id="${esc(r.id)}" data-who="${esc(r.player)}">Remove</button>` : "-"}</td>`}</tr>`).join("")}
       </table>
       ${records.length ? "" : `<p class="muted">No records yet.</p>`}
     </section>
@@ -207,6 +207,7 @@ function submitPage() {
       <p class="muted" id="need"></p>
       <label>Record holder<select name="player">${MEMBERS.map(m => `<option ${m === player ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>
       <label>Progress (%)<input name="progress" type="number" min="1" max="100" value="100"></label>
+      ${ATTEMPTS_ENABLED ? `<label>Attempts (optional)<input name="attempts" type="number" min="1" step="1"></label>` : ""}
       <button class="btn" id="send">Submit Record</button>
       <p id="error" role="alert"></p>
     </form>
@@ -228,6 +229,9 @@ function submitPage() {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(form));
     const sub = { level: f.level || "", player: f.player, progress: Number(f.progress) };
+    // a half-typed number reads as "", so ask the input whether it is bad rather than blank
+    if (form.elements.attempts?.validity.badInput) sub.attempts = NaN;
+    else if (f.attempts) sub.attempts = Number(f.attempts);
     send.disabled = true; // no double submits
     error.textContent = "";
     try {

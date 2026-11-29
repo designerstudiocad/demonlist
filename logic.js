@@ -26,19 +26,26 @@ function points(pos, progress, req) {
   return round2(fullPoints(pos) * 5 ** ((progress - req) / (100 - req)) / 10);
 }
 
-// Difficulty faces, hardest first: [file in faces/, name]. The list is split evenly
-// between them by position; any leftover levels go to the hardest tiers.
-const FACES = [
-  ["demon-extreme", "Extreme Demon"], ["demon-hard", "Hard Demon"], ["demon-easy", "Easy Demon"],
-  ["insane", "Insane"], ["harder", "Harder"], ["hard", "Hard"], ["normal", "Normal"], ["easy", "Easy"],
+// Difficulty faces by list position. #1-28 are fixed bands; everything from #29 down is
+// split evenly from Medium Demon to Easy (leftovers go to the harder faces).
+const TOP_FACES = [ // [last position, file in faces/, name]
+  [9, "demon-extreme", "Extreme Demon"], [18, "demon-hard", "Hard Demon"],
+  [27, "demon-easy", "Easy Demon"], [28, "insane", "Insane"],
+];
+const LOWER_FACES = [
+  ["demon-medium", "Medium Demon"], ["demon-easy", "Easy Demon"], ["insane", "Insane"],
+  ["harder", "Harder"], ["hard", "Hard"], ["normal", "Normal"], ["easy", "Easy"],
 ];
 const UNRANKED_FACE = ["unrated", "N/A"];
 
 function faceFor(pos, total) {
   if (!pos) return UNRANKED_FACE;
-  let end = 0;
-  return FACES.find((_, i) => pos <= (end += Math.floor(total / FACES.length) + (i < total % FACES.length ? 1 : 0)))
-    ?? FACES.at(-1);
+  const top = TOP_FACES.find(f => pos <= f[0]);
+  if (top) return top.slice(1);
+  const count = total - TOP_FACES.at(-1)[0];
+  let end = TOP_FACES.at(-1)[0];
+  return LOWER_FACES.find((_, i) => pos <= (end += Math.floor(count / LOWER_FACES.length) + (i < count % LOWER_FACES.length ? 1 : 0)))
+    ?? LOWER_FACES.at(-1);
 }
 
 // Replay history up to and including `date` (YYYY-MM-DD). No date = today's list.
@@ -85,12 +92,15 @@ function levelRecords(name, levels, records) {
   return [...best.values()].sort((a, b) => b.progress - a.progress);
 }
 
+const validAttempts = n => Number.isInteger(n) && n >= 1 && n <= 10000000;
+
 // Database rows -> records. Anything malformed or for an unknown level is dropped.
 function cleanRecords(data, levels) {
   return Object.entries(data)
     .filter(([, r]) => r && typeof r.player === "string" && r.player.trim() && Object.hasOwn(levels, r.level)
       && Number.isInteger(r.progress) && r.progress >= 1 && r.progress <= 100)
-    .map(([id, r]) => ({ id, player: r.player, level: r.level, progress: r.progress }));
+    .map(([id, r]) => ({ id, player: r.player, level: r.level, progress: r.progress,
+      ...(validAttempts(r.attempts) && { attempts: r.attempts }) }));
 }
 
 // How many list points an accepted submission adds to its holder's score.
@@ -139,6 +149,7 @@ function checkSubmission(sub, list, levels, records) {
   if (!Number.isInteger(sub.progress) || sub.progress < min || sub.progress > 100) {
     return min === 100 ? "This level only accepts 100%." : `Progress must be a whole number from ${min} to 100.`;
   }
+  if (sub.attempts !== undefined && !validAttempts(sub.attempts)) return "Attempts must be a whole number from 1 to 10,000,000, or left blank.";
   const old = levelRecords(sub.level, levels, records)
     .find(r => r.player.toLowerCase() === sub.player.trim().toLowerCase());
   if (old && old.progress >= sub.progress) return `${old.player} already has ${old.progress}% on this level.`;
@@ -146,5 +157,5 @@ function checkSubmission(sub, list, levels, records) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, cleanRecords, pointsGained, levelRecords, playerStats, checkSubmission };
+  module.exports = { zone, minProgress, points, TOP_FACES, LOWER_FACES, faceFor, listAt, positionHistory, cleanRecords, pointsGained, levelRecords, playerStats, checkSubmission };
 }

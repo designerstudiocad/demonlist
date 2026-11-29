@@ -10,6 +10,10 @@ const FIREBASE_API_KEY = "AIzaSyAh9PvfFrlxrdpolgq305xGSGPgBoWE_kM";
 // Submitted records are saved there. Its rules are in database.rules.json.
 const DATABASE_URL = "https://demonlist-52361-default-rtdb.firebaseio.com";
 
+// Optional attempt counts on submissions. The database refuses them until the new
+// database.rules.json is published, so keep false until then.
+const ATTEMPTS_ENABLED = false;
+
 // Gets the "contact ... to fix a mistake" mention and can remove submitted records.
 // Changing this also means changing database.rules.json.
 const ADMIN = "KingPenguin108";
@@ -57,7 +61,7 @@ const LEVELS = {
   "bad news larry": level("Beastness09"),
   "Gabriel": level("IGotSkillz"),
   "Anshhorn 1": level("Beastness09"),
-  "Battl": level("IGotSkillz"),
+  "Battl": level("IGotSkillz", { id: "69587442" }),
   "Intrusive Thoughts": level("Beastness09"),
   "Acer Challenge": level("IGotSkillz"),
   "Challenge III": level("IGotSkillz"),
