@@ -378,7 +378,7 @@ function verifyPage() {
       <label>Verification video link (optional)<input name="video" type="url" maxlength="300" placeholder="https://youtu.be/…"></label>
       <label>Level ID<input name="levelId" inputmode="numeric" maxlength="12" autocomplete="off"></label>
       <label>Attempts (optional)<input name="attempts" type="number" min="1" step="1"></label>
-      <label>Suggested placement (1–${LIST.length + 1})<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1"></label>
+      <label>Suggested placement<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1"></label>
       ${LIST_PERCENT_ENABLED ? `<label>List percent (1–100)<input name="listPercent" type="number" min="1" max="100" step="1" aria-describedby="percent-hint"></label>
       <p class="muted" id="percent-hint">${PERCENT_HINT} Only you set this; others can't change it.</p>` : ""}
       <button class="btn" id="send">Submit verification</button>
@@ -439,7 +439,7 @@ function pendingCard(v) {
   const voting = !player ? `<p><a href="#/signin">Sign in</a> to suggest a placement.</p>`
     : player === v.player ? `<p class="muted">You verified this level, so your suggestion already counts for ⅔.</p>`
     : `<form class="vote" data-id="${esc(v.id)}" novalidate>
-        <label>${mine ? `Your suggestion is #${mine}. Change it` : "Suggest a placement"} (1–${LIST.length + 1})<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1" value="${mine ?? ""}"></label>
+        <label>${mine ? `Your suggestion is #${mine}. Change it` : "Suggest a placement"}<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1" value="${mine ?? ""}"></label>
         <button class="btn">${mine ? "Update suggestion" : "Suggest placement"}</button>
         <p role="alert" class="warn"></p>
       </form>`;
