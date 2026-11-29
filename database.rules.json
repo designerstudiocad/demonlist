@@ -52,6 +52,62 @@
           ".validate": false
         }
       }
+    },
+    "verifications": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === 'kingpenguin108@demonlist.example.com'))",
+        ".validate": "newData.hasChildren(['name', 'player', 'levelId', 'enjoyment', 'placement', 'at'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 50"
+        },
+        "player": {
+          ".validate": "newData.isString() && auth.token.email === newData.val().toLowerCase() + '@demonlist.example.com'"
+        },
+        "levelId": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,12}$/)"
+        },
+        "video": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "enjoyment": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+        },
+        "attempts": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10000000"
+        },
+        "placement": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "votes": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === 'kingpenguin108@demonlist.example.com'))",
+        ".validate": "newData.hasChildren(['verification', 'player', 'placement', 'at'])",
+        "verification": {
+          ".validate": "newData.isString() && root.child('verifications').child(newData.val()).child('at').isNumber() && now < root.child('verifications').child(newData.val()).child('at').val() + 259200000"
+        },
+        "player": {
+          ".validate": "newData.isString() && auth.token.email === newData.val().toLowerCase() + '@demonlist.example.com'"
+        },
+        "placement": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

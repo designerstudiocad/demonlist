@@ -32,6 +32,17 @@ header { display: flex; flex-wrap: wrap; align-items: center; justify-content: c
 nav, .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 nav a { color: #fff; text-decoration: none; font-weight: 900; padding: 6px 12px; border-radius: 8px; }
 nav a:hover, nav a.on { background: #fff3; }
+nav details { position: relative; }
+nav summary { list-style: none; font-weight: 900; padding: 6px 12px; border-radius: 8px; cursor: pointer; user-select: none; }
+nav summary::-webkit-details-marker { display: none; }
+nav summary::after { content: " ▾"; }
+nav summary:hover, nav summary.on, nav details[open] summary { background: #fff3; }
+nav details > .panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: max-content; max-width: calc(100vw - 32px); padding: 6px; margin: 0; background: #061436; }
+nav details > div a { display: block; }
+.badge { display: inline-block; min-width: 1.5em; padding: 0 5px; border: 2px solid #fff; border-radius: 999px; background: #e0202e; color: #fff; font: 900 .8rem/1.4 Nunito, sans-serif; text-align: center; vertical-align: middle; }
+.countdown { font-size: 1.3rem; color: #ffd53d; font-variant-numeric: tabular-nums; }
+.big-note { font-size: 1.15rem; }
+.vote { max-width: 360px; margin: 0 auto; }
 
 main { width: min(1000px, 100% - 32px); margin: 20px auto 40px; flex: 1; }
 
@@ -88,7 +99,6 @@ input, select, textarea { display: block; width: 100%; margin-top: 4px; padding:
 :focus-visible { outline: 3px solid #ffd53d; outline-offset: 2px; }
 #error { color: #ff8a8a; font-weight: 900; }
 .big { font-size: 3rem; color: #7dff3a; text-align: center; margin: 12px 0 0; }
-#out { text-align: center; }
 
 .stats { grid-template-columns: 300px minmax(0, 1fr); }
 #players { list-style: none; padding: 0; max-height: 480px; overflow: auto; }

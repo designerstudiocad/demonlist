@@ -70,9 +70,9 @@ function positionHistory(changelog, name) {
 // All records for a level, verification included, one per player (best), highest first.
 function levelRecords(name, levels, records) {
   const best = new Map();
-  const { verifier, video } = levels[name];
+  const { verifier, video, verifierAttempts } = levels[name];
   const all = [
-    ...(verifier ? [{ player: verifier, level: name, progress: 100, video, verification: true }] : []),
+    ...(verifier ? [{ player: verifier, level: name, progress: 100, video, verification: true, ...(verifierAttempts && { attempts: verifierAttempts }) }] : []),
     ...records.filter(r => r.level === name),
   ];
   for (const r of all) {
@@ -116,6 +116,90 @@ function enjoymentFor(name, entries) {
   const ratings = [...ratingsFor(name, entries).values()];
   return { count: ratings.length, average: ratings.length ? round2(ratings.reduce((a, b) => a + b) / ratings.length) : null };
 }
+
+// ---- Verifications: new levels wait 72 hours for placement suggestions ----
+const REVIEW_MS = 72 * 60 * 60 * 1000;
+const LIST_TIME_ZONE = "America/Los_Angeles"; // fixed, so everyone gets the same placement date
+const dateIn = ms => new Date(ms).toLocaleDateString("en-CA", { timeZone: LIST_TIME_ZONE });
+
+const validName = s => typeof s === "string" && s.trim() === s && s.length >= 1 && s.length <= 50 && s !== "__proto__";
+const validLevelId = s => typeof s === "string" && /^\d{1,12}$/.test(s);
+const validPlacement = n => Number.isInteger(n) && n >= 1 && n <= 1000;
+const validVideo = s => s === "" || (typeof s === "string" && s.length <= 300 && /^https?:\/\/\S+\.\S+$/i.test(s));
+
+// Database rows -> verifications, oldest first. Anything malformed is dropped.
+function cleanVerifications(data) {
+  return Object.entries(data)
+    .filter(([, v]) => v && validName(v.name) && typeof v.player === "string" && v.player && validLevelId(v.levelId)
+      && validEnjoyment(v.enjoyment) && validPlacement(v.placement) && Number.isFinite(v.at))
+    .map(([id, v]) => ({ id, name: v.name, player: v.player, levelId: v.levelId, enjoyment: v.enjoyment, placement: v.placement,
+      at: v.at, video: validVideo(v.video ?? "") ? v.video ?? "" : "", ...(validAttempts(v.attempts) && { attempts: v.attempts }) }))
+    .sort((a, b) => a.at - b.at);
+}
+
+function cleanVotes(data) {
+  return Object.values(data)
+    .filter(v => v && typeof v.verification === "string" && typeof v.player === "string" && validPlacement(v.placement) && Number.isFinite(v.at));
+}
+
+// player -> latest suggestion made before the deadline. The verifier's own number is on the verification.
+function votesFor(v, votes) {
+  const latest = new Map();
+  votes.filter(x => x.verification === v.id && x.player !== v.player && x.at < v.at + REVIEW_MS)
+    .sort((a, b) => a.at - b.at).forEach(x => latest.set(x.player, x.placement));
+  return latest;
+}
+
+// 2/3 verifier + 1/3 average of everyone else, rounded. No suggestions = verifier's number.
+function placementFor(v, votes) {
+  const others = [...votesFor(v, votes).values()];
+  if (!others.length) return v.placement;
+  const average = others.reduce((a, b) => a + b) / others.length;
+  return Math.round((2 * v.placement + average) / 3);
+}
+
+// The history including every verification whose 72 hours are up. There is no server:
+// each visitor works this out from the same data, so they all get the same list.
+// ponytail: "is it time yet" uses the visitor's clock; a wrong clock sees it early or late.
+function buildList(baseChangelog, baseNames, verifications, votes, now) {
+  const taken = new Set(baseNames.map(n => n.toLowerCase()));
+  const pending = [], due = [];
+  for (const v of [...verifications].sort((a, b) => a.at - b.at)) {
+    if (taken.has(v.name.toLowerCase())) continue; // first one with a name wins
+    taken.add(v.name.toLowerCase());
+    (v.at + REVIEW_MS <= now ? due : pending).push(v);
+  }
+  // Oldest first by date, then time. Hand-written lines without `at` count as the start of their day.
+  const events = [
+    ...baseChangelog,
+    ...due.map(v => ({ date: dateIn(v.at + REVIEW_MS), at: v.at + REVIEW_MS, level: v.name, to: placementFor(v, votes), auto: true })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0));
+  const changelog = [];
+  for (const { auto, ...c } of events) {
+    // a suggestion past the bottom of the list means "put it at the bottom"
+    changelog.push(auto ? { ...c, to: Math.min(c.to, listAt(changelog).length + 1) } : c);
+  }
+  return { changelog, placed: due, pending };
+}
+
+const levelFromVerification = v => ({
+  creators: [v.player], publisher: v.player, verifier: v.player, id: v.levelId, requirement: null, video: v.video,
+  ...(v.attempts && { verifierAttempts: v.attempts }),
+});
+
+// Returns an error message, or "". taken/ids = names and level IDs already used.
+function checkVerification(v, taken, ids, maxPlacement) {
+  if (!validName(v.name)) return "Enter the level's name (up to 50 characters).";
+  if (taken.some(n => n.toLowerCase() === v.name.toLowerCase())) return "A level with that name is already listed, pending or was removed.";
+  if (!validEnjoyment(v.enjoyment)) return "Enjoyment must be a whole number from 1 to 100.";
+  if (!validVideo(v.video)) return "The video must be a link starting with http:// or https://, or left blank.";
+  if (!validLevelId(v.levelId)) return "Enter the level ID (numbers only).";
+  if (ids.includes(v.levelId)) return "That level ID is already used by another level.";
+  if (v.attempts !== undefined && !validAttempts(v.attempts)) return "Attempts must be a whole number from 1 to 10,000,000, or left blank.";
+  return checkPlacement(v.placement, maxPlacement);
+}
+
+const checkPlacement = (n, max) => validPlacement(n) && n <= max ? "" : `Suggested placement must be a whole number from 1 to ${max}.`;
 
 // How many list points an accepted submission adds to its holder's score.
 function pointsGained(sub, list, levels, records) {
@@ -172,5 +256,6 @@ function checkSubmission(sub, list, levels, records) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission };
+  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
+    REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, checkVerification, checkPlacement };
 }

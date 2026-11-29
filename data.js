@@ -21,6 +21,10 @@ const ENJOYMENT_ENABLED = true;
 // "Submit a rating" button on level pages. Same rule: publish database.rules.json first.
 const RATING_BUTTON_ENABLED = true;
 
+// Verifications (new levels with 72 hours of placement suggestions). Publish
+// database.rules.json first, then set this to true.
+const VERIFICATIONS_ENABLED = false;
+
 // Gets the "contact ... to fix a mistake" mention and can remove submitted records.
 // Changing this also means changing database.rules.json.
 const ADMIN = "KingPenguin108";
@@ -194,6 +198,9 @@ const START = [
 //   place a new level:  { date: "2026-12-01", level: "Name", to: 2 },
 //   move a level:       same line, with its new position
 //   remove a level:     { date: "2026-12-01", level: "Name", to: null },
+// Levels sent in through Verifications are added automatically. A hand change made after
+// one has been placed also needs  at: <Date.now()>  so it applies after the placement
+// (and  online: true  if it is about that level), so that test.js knows.
 const CHANGELOG = [
   ...START.map((name, i) => ({ date: START_DATE, level: name, to: i + 1 })),
   { date: "2026-11-28", level: "DeCode UFO x20", to: null },

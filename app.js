@@ -1,5 +1,5 @@
 const app = document.getElementById("app");
-const LIST = listAt(CHANGELOG);
+const LIST = listAt(CHANGELOG); // rebuilt in place when verifications are placed
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const levelLink = (name, pos) => `<a class="${zone(pos)}" href="#/level/${encodeURIComponent(name)}">${esc(name)}</a>`;
@@ -307,38 +307,157 @@ function submitPage() {
   need();
 }
 
-function calculatorPage() {
+// ---- Verifications ----
+const blockedPage = (title, message) => app.innerHTML = `<h1 class="gd">${title}</h1><p class="panel narrow center">${message}</p>`;
+const NOT_ON = "Verifications aren't switched on yet.";
+
+// copies text, or shows it to copy by hand if the clipboard is missing or refused
+function copyButton(button, text) {
+  button.onclick = () => {
+    const fail = () => prompt("Copy the level ID:", text);
+    navigator.clipboard ? navigator.clipboard.writeText(text).then(() => button.textContent = "Copied!", fail) : fail();
+  };
+}
+
+function verifyPage() {
+  if (!VERIFICATIONS_ENABLED) return blockedPage("Submit Verification", NOT_ON);
+  if (!player) return blockedPage("Submit Verification", `<a href="#/signin">Sign in</a> as your player to submit a verification.`);
   app.innerHTML = `
-    <h1 class="gd">Points Calculator</h1>
-    <div class="panel narrow">
-      <label>Fill from a level<select id="from"><option value="">Custom</option>${levelOptions(() => true)}</select></label>
-      <label>List position<input id="pos" type="number" min="1" value="1"></label>
-      <label>List percent (%)<input id="req" type="number" min="1" max="100" value="50"></label>
-      <label>Your progress (%)<input id="prog" type="number" min="1" max="100" value="100"></label>
-      <div id="out" aria-live="polite"></div>
-    </div>`;
-  const $ = id => document.getElementById(id);
-  const calc = () => {
-    const pos = +$("pos").value, req = +$("req").value, prog = +$("prog").value;
-    const whole = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
-    if (!whole(pos, 9999) || !whole(req, 100) || !whole(prog, 100)) {
-      return $("out").innerHTML = "<p>Use whole numbers: position 1 or higher, percentages 1–100.</p>";
+    <h1 class="gd">Submit Verification</h1>
+    <form class="panel narrow" id="verify-form" novalidate>
+      <p class="muted">You'll be listed as publisher and verifier (<b>${esc(player)}</b>). The level is placed 72 hours after you send it.</p>
+      <label>Level name<input name="name" maxlength="50" autocomplete="off"></label>
+      <label>Enjoyment 1–100<input name="enjoyment" type="number" min="1" max="100" step="1" aria-describedby="verify-hint"></label>
+      <p class="muted" id="verify-hint">${RATING_HINT}</p>
+      <label>Verification video link (optional)<input name="video" type="url" maxlength="300" placeholder="https://youtu.be/…"></label>
+      <label>Level ID<input name="levelId" inputmode="numeric" maxlength="12" autocomplete="off"></label>
+      <label>Attempts (optional)<input name="attempts" type="number" min="1" step="1"></label>
+      <label>Suggested placement (1–${LIST.length + 1})<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1"></label>
+      <button class="btn" id="send">Submit verification</button>
+      <p id="error" role="alert" class="warn"></p>
+    </form>
+    <dialog class="panel popup" id="popup" aria-labelledby="popup-title">
+      <h2 class="gd big" id="popup-title">Good job!</h2>
+      <p>Please wait 72 hours for your level to be placed.</p>
+      <p class="muted"><small>If you think you made a mistake with this submission, contact ${esc(ADMIN)} to get it fixed.</small></p>
+      <form method="dialog"><a class="btn" href="#/pending">View pending changes</a> <button class="btn">Close</button></form>
+    </dialog>`;
+  const form = document.getElementById("verify-form"), error = document.getElementById("error"), send = document.getElementById("send");
+  form.oninput = () => error.textContent = "";
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(form));
+    const number = key => form.elements[key].validity.badInput ? NaN : Number(f[key]);
+    const v = { name: f.name.trim(), enjoyment: number("enjoyment"), video: f.video.trim(), levelId: f.levelId.trim(), placement: number("placement") };
+    if (form.elements.attempts.validity.badInput || f.attempts) v.attempts = number("attempts");
+    send.disabled = true;
+    error.textContent = "";
+    try {
+      await loadRecords();
+      const taken = [...Object.keys(LEVELS), ...PENDING.map(p => p.name)];
+      const ids = [...Object.values(LEVELS).map(l => l.id), ...PENDING.map(p => p.levelId)];
+      const problem = checkVerification(v, taken, ids, LIST.length + 1);
+      if (problem) throw new Error(problem);
+      await saveVerification(v);
+      await loadRecords().catch(() => {});
+      updateBadges();
+      if (!form.isConnected) return;
+      form.reset();
+      document.getElementById("popup").showModal();
+    } catch (err) {
+      error.textContent = err instanceof TypeError ? "Couldn't connect. Check your internet and try again." : err.message;
+      account();
+    } finally {
+      send.disabled = false;
     }
-    const min = minProgress(pos, req);
-    const rows = [...new Set([min, prog, 100, ...[10, 20, 30, 40, 50, 60, 70, 80, 90, 99].filter(p => p > min)])]
-      .filter(p => p !== null).sort((a, b) => a - b);
-    $("out").innerHTML = `
-      <p class="big gd">${points(pos, prog, req)} pts</p>
-      <p>${ZONES[zone(pos)]} · ${min === null ? "no records or points" : prog < min ? `${prog}% doesn't qualify, needs ${min}%` : `for ${prog}% on #${pos}`}</p>
-      ${min === null ? "" : `<table><tr><th>Progress</th><th>Points</th></tr>${rows.filter(p => p >= min).map(p => `<tr class="${p === prog ? "full" : ""}"><td>${p}%${p === min && min < 100 ? " (list %)" : ""}</td><td>${points(pos, p, req)}</td></tr>`).join("")}</table>`}`;
   };
-  $("from").onchange = () => {
-    const name = $("from").value;
-    if (name) { $("pos").value = LIST.indexOf(name) + 1; $("req").value = LEVELS[name].requirement ?? 100; }
-    calc();
+}
+
+function timeLeft(deadline) {
+  const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  return s ? `${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, "0")}m ${String(s % 60).padStart(2, "0")}s` : "placing now…";
+}
+
+function pendingCard(v) {
+  const deadline = v.at + REVIEW_MS;
+  const votes = votesFor(v, VOTES), mine = votes.get(player);
+  // where it would land if time ran out now
+  const projected = Math.min(placementFor(v, VOTES), LIST.length + 1);
+  const below = LIST[projected - 1];
+  const id = ytId(v.video);
+  const facts = [["Level ID", v.levelId], ["Enjoyment", `${v.enjoyment}/100`], ["Attempts", v.attempts ? v.attempts.toLocaleString("en-US") : "-"], [`${v.player}'s suggestion (⅔)`, `#${v.placement}`]];
+  const voting = !player ? `<p><a href="#/signin">Sign in</a> to suggest a placement.</p>`
+    : player === v.player ? `<p class="muted">You verified this level, so your suggestion already counts for ⅔.</p>`
+    : `<form class="vote" data-id="${esc(v.id)}" novalidate>
+        <label>${mine ? `Your suggestion is #${mine}. Change it` : "Suggest a placement"} (1–${LIST.length + 1})<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1" value="${mine ?? ""}"></label>
+        <button class="btn">${mine ? "Update suggestion" : "Suggest placement"}</button>
+        <p role="alert" class="warn"></p>
+      </form>`;
+  return `<article class="panel center">
+    <h2 class="gd">${esc(v.name)}</h2>
+    <p>verified by <b>${esc(v.player)}</b> · sent ${esc(new Date(v.at).toLocaleString())}</p>
+    <p>Places in <b class="countdown" data-deadline="${deadline}">${timeLeft(deadline)}</b></p>
+    ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(v.name)} verification" allowfullscreen></iframe>` : v.video ? `<p><a href="${esc(v.video)}" target="_blank" rel="noopener">Verification video</a></p>` : `<p class="muted">No verification video</p>`}
+    <div class="facts">${facts.map(([k, val]) => `<div><b>${esc(k)}</b><span>${esc(val)}</span>${k === "Level ID" ? `<button type="button" class="btn copy" data-copy="${esc(v.levelId)}">Copy ID</button>` : ""}</div>`).join("")}</div>
+    <p><b>Others' suggestions (⅓):</b> ${votes.size ? [...votes].map(([who, n]) => `${esc(who)}: #${n}`).join(" · ") : "none yet"}</p>
+    <p class="big-note">Would place at <b>#${projected}</b>${below ? ` (above ${esc(below)})` : " (bottom of the list)"}</p>
+    ${voting}
+    ${player === ADMIN ? `<button type="button" class="remove" data-remove="${esc(v.id)}" data-name="${esc(v.name)}">Remove submission</button>` : ""}
+  </article>`;
+}
+
+function pendingPage() {
+  if (!VERIFICATIONS_ENABLED) return blockedPage("Pending List Changes", NOT_ON);
+  app.innerHTML = `
+    <h1 class="gd">Pending List Changes</h1>
+    <p class="panel narrow center muted">After 72 hours a level is placed automatically: ⅔ the verifier's suggestion and ⅓ the average of everyone else's, rounded. With no other suggestions, the verifier's number is used. If more than one level is waiting, each is placed when its own time ends.</p>
+    ${PENDING.length ? PENDING.map(pendingCard).join("") : `<p class="panel narrow center">Nothing is waiting for placement.</p>`}`;
+  app.querySelectorAll("[data-copy]").forEach(b => copyButton(b, b.dataset.copy));
+  const run = async (button, error, action) => {
+    button.disabled = true;
+    try {
+      await action();
+      await loadRecords().catch(() => {});
+      updateBadges();
+      if (location.hash === "#/pending") route();
+    } catch (err) {
+      error(err instanceof TypeError ? "Couldn't connect. Check your internet and try again." : err.message);
+      button.disabled = false;
+      account();
+    }
   };
-  ["pos", "req", "prog"].forEach(id => $(id).oninput = () => { if (id !== "prog") $("from").value = ""; calc(); });
-  calc();
+  app.querySelectorAll(".vote").forEach(form => form.onsubmit = e => {
+    e.preventDefault();
+    const out = form.querySelector("[role=alert]"), n = Number(form.elements.placement.value);
+    out.textContent = checkPlacement(n, LIST.length + 1);
+    if (out.textContent) return;
+    run(form.querySelector("button"), m => out.textContent = m, async () => {
+      await loadRecords();
+      if (!PENDING.some(p => p.id === form.dataset.id && p.at + REVIEW_MS > Date.now())) throw new Error("Time is up for this level.");
+      await saveVote(form.dataset.id, n);
+    });
+  });
+  app.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => {
+    if (confirm(`Remove the pending verification of ${b.dataset.name}? This can't be undone.`)) run(b, alert, () => deleteVerification(b.dataset.remove));
+  });
+}
+
+function updateBadges() {
+  document.querySelectorAll(".badge").forEach(b => {
+    b.textContent = PENDING.length;
+    b.hidden = !PENDING.length;
+    b.title = `${PENDING.length} pending list change${PENDING.length === 1 ? "" : "s"}`;
+  });
+}
+
+// Live countdowns, and placing a level the moment its time is up.
+function tick() {
+  document.querySelectorAll("[data-deadline]").forEach(el => el.textContent = timeLeft(+el.dataset.deadline));
+  if (!PENDING.some(v => v.at + REVIEW_MS <= Date.now())) return;
+  applyData();
+  updateBadges();
+  if (!busy()) route();
+  refreshRecords(); // pick up any last-second suggestions
 }
 
 function signInPage() {
@@ -404,14 +523,20 @@ function notFound() {
   app.innerHTML = `<p class="panel center">Nothing here. <a href="#/">Back to the list</a></p>`;
 }
 
-// Pick up records other people submitted. Forms are left alone so typing isn't wiped.
+// true while redrawing would wipe something the visitor is doing
+const busy = () => !!document.querySelector("dialog[open]") || /^#\/(submit|signin|timemachine|verify)/.test(location.hash)
+  || document.activeElement?.matches("#app input");
+
+// Pick up what other people submitted.
 async function refreshRecords() {
   if (!DATABASE_URL) return;
   const offline = document.getElementById("offline");
   try {
     const changed = await loadRecords();
     offline.hidden = true;
-    if (changed && !document.querySelector("dialog[open]") && !/^#\/(submit|signin|calculator|timemachine)/.test(location.hash)) route();
+    if (!changed) return;
+    updateBadges();
+    if (!busy()) route();
   } catch {
     offline.hidden = false;
   }
@@ -422,11 +547,15 @@ function route() {
   const pages = {
     "": () => listPage(), list: () => listPage(arg),
     level: () => { let n = arg; try { n = decodeURIComponent(arg); } catch {} levelPage(n); },
-    stats: statsPage, timemachine: timeMachinePage, submit: submitPage, calculator: calculatorPage, signin: signInPage,
+    stats: statsPage, timemachine: timeMachinePage, submit: submitPage, verify: verifyPage, pending: pendingPage, signin: signInPage,
   };
   (Object.hasOwn(pages, page) ? pages[page] : notFound)();
   const current = page === "list" || page === "level" ? "#/" : `#/${page}`;
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === current));
+  const menu = document.getElementById("verify-menu");
+  menu.open = false;
+  menu.querySelector("summary").classList.toggle("on", page === "verify" || page === "pending");
+  updateBadges();
 }
 
 addEventListener("hashchange", () => { route(); scrollTo(0, 0); refreshRecords(); });
@@ -435,3 +564,9 @@ if (FIREBASE_API_KEY && !player && !store.get("browsing") && !location.hash) his
 account();
 route();
 refreshRecords();
+setInterval(tick, 1000);
+setInterval(() => document.hidden || refreshRecords(), 60000);
+// close the Verifications menu when clicking elsewhere or pressing Escape
+const verifyMenu = document.getElementById("verify-menu");
+addEventListener("click", e => { if (!verifyMenu.contains(e.target) || e.target.closest("a")) verifyMenu.open = false; });
+addEventListener("keydown", e => { if (e.key === "Escape") verifyMenu.open = false; });

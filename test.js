@@ -89,6 +89,38 @@ assert.strictEqual(L.ratingsFor("A", mixed).get("p"), 90);
 assert.deepStrictEqual(L.cleanRatings({ a: { player: "p", level: "A", enjoyment: 7, at: 5 }, b: { player: "p", level: "Z", enjoyment: 7 }, c: { player: "p", level: "A", enjoyment: "7" }, d: null }, levels),
   [{ player: "p", level: "A", enjoyment: 7, at: 5 }]);
 
+// ---- verifications
+const H = 3600000, T0 = Date.parse("2026-12-01T20:00:00Z");
+const ver = { id: "v1", name: "New One", player: "ver", levelId: "123", enjoyment: 60, placement: 10, video: "", at: T0 };
+const vote = (player, placement, at = T0 + H, verification = "v1") => ({ verification, player, placement, at });
+assert.strictEqual(L.placementFor(ver, []), 10);                                  // nobody else: verifier's number
+assert.strictEqual(L.placementFor(ver, [vote("b", 40)]), 20);                     // the group's example
+assert.strictEqual(L.placementFor(ver, [vote("b", 40), vote("c", 10)]), 15);      // others are averaged first
+assert.strictEqual(L.placementFor(ver, [vote("b", 90, T0 + H), vote("b", 40, T0 + 2 * H)]), 20); // latest per player
+assert.strictEqual(L.placementFor(ver, [vote("ver", 90), vote("b", 90, T0 + L.REVIEW_MS), vote("c", 90, T0 + H, "other")]), 10); // own, late and other votes ignored
+const base = ["A", "B", "C"].map((level, i) => ({ date: "2026-11-01", level, to: i + 1 }));
+let built = L.buildList(base, ["A", "B", "C"], [{ ...ver, placement: 2 }], [], T0 + L.REVIEW_MS - 1);
+assert.deepStrictEqual([L.listAt(built.changelog), built.pending.length], [["A", "B", "C"], 1]); // 1ms early
+built = L.buildList(base, ["A", "B", "C"], [{ ...ver, placement: 2 }], [], T0 + L.REVIEW_MS);
+assert.deepStrictEqual([L.listAt(built.changelog), built.pending.length], [["A", "New One", "B", "C"], 0]);
+assert.strictEqual(built.changelog.at(-1).date, "2026-12-04");
+assert.strictEqual(L.listAt(L.buildList(base, ["A", "B", "C"], [{ ...ver, placement: 500 }], [], T0 + L.REVIEW_MS).changelog)[3], "New One"); // past the end = bottom
+// placed in deadline order; a duplicate name is ignored; later hand edits (with `at`) apply on top
+const two = [{ ...ver, id: "v2", name: "Second", placement: 1, at: T0 + H }, { ...ver, placement: 1 }, { ...ver, id: "v3", name: "a", at: T0 + 2 * H }];
+built = L.buildList([...base, { date: "2026-12-10", at: T0 + 200 * H, level: "Second", to: null }], ["A", "B", "C"], two, [], T0 + 500 * H);
+assert.deepStrictEqual(L.listAt(built.changelog, "2026-12-09"), ["Second", "New One", "A", "B", "C"]);
+assert.deepStrictEqual(L.listAt(built.changelog), ["New One", "A", "B", "C"]);
+assert.deepStrictEqual(L.cleanVerifications({ ok: { ...ver, id: undefined }, bad: { ...ver, name: "__proto__" }, worse: { ...ver, levelId: "<b>" } }).map(v => v.id), ["ok"]);
+assert.strictEqual(L.cleanVerifications({ x: { ...ver, video: "javascript:alert(1)" } })[0].video, "");
+const placedLevel = { "New One": L.levelFromVerification({ ...ver, attempts: 9 }) };
+assert.strictEqual(L.levelRecords("New One", placedLevel, [])[0].attempts, 9);
+assert.strictEqual(L.checkVerification(ver, ["A"], ["999"], 4), "Suggested placement must be a whole number from 1 to 4.");
+const good = { ...ver, placement: 4 };
+assert.strictEqual(L.checkVerification(good, ["A"], ["999"], 4), "");
+for (const bad of [{ name: "" }, { name: "a" }, { enjoyment: NaN }, { video: "nope" }, { levelId: "12a" }, { levelId: "999" }, { attempts: 0 }, { placement: 0 }]) {
+  assert.ok(L.checkVerification({ ...good, ...bad }, ["A"], ["999"], 4), JSON.stringify(bad));
+}
+
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();
 data.CHANGELOG.forEach((c, i) => {

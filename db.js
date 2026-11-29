@@ -2,8 +2,25 @@
 const HAND_RECORDS = [...RECORDS]; // the ones typed into data.js
 let recordsSnapshot = "";
 let ONLINE_RATINGS = []; // from the rating button
-// every enjoyment rating: hand-added, sent with a record, or sent with the rating button
-const ratingEntries = () => [...RATINGS, ...RECORDS, ...ONLINE_RATINGS];
+// every enjoyment rating: hand-added, a verifier's, sent with a record, or from the rating button
+const ratingEntries = () => [...RATINGS, ...PLACED.map(v => ({ player: v.player, level: v.name, enjoyment: v.enjoyment, at: v.at })), ...RECORDS, ...ONLINE_RATINGS];
+
+// What data.js says, before any verifications are placed on top of it
+const BASE_NAMES = Object.keys(LEVELS), BASE_CHANGELOG = [...CHANGELOG], BASE_LAST_ADDED = { ...LAST_ADDED };
+let VERIFICATIONS = [], VOTES = [], PENDING = [], PLACED = [];
+
+// Rebuilds LEVELS, CHANGELOG and LIST, placing every verification whose 72 hours are up.
+function rebuildList() {
+  const state = buildList(BASE_CHANGELOG, BASE_NAMES, VERIFICATIONS, VOTES, Date.now());
+  PENDING = state.pending;
+  PLACED = state.placed;
+  Object.keys(LEVELS).filter(n => !BASE_NAMES.includes(n)).forEach(n => delete LEVELS[n]);
+  PLACED.forEach(v => LEVELS[v.name] = levelFromVerification(v));
+  CHANGELOG.splice(0, CHANGELOG.length, ...state.changelog);
+  LIST.splice(0, LIST.length, ...listAt(CHANGELOG));
+  Object.assign(LAST_ADDED, BASE_LAST_ADDED);
+  PLACED.filter(v => LIST.includes(v.name)).forEach(v => LAST_ADDED[v.player] = v.name);
+}
 
 async function readNode(node) {
   const res = await fetch(`${DATABASE_URL}/${node}.json`, { cache: "no-store" });
@@ -11,14 +28,29 @@ async function readNode(node) {
   return (await res.json()) ?? {};
 }
 
-// Re-reads records (and ratings). Returns true if anything changed. Throws if unreachable.
+let rawData = [{}, {}, {}, {}]; // records, ratings, verifications, votes as last read
+function applyData() {
+  const [records, ratings, verifications, votes] = rawData;
+  VERIFICATIONS = cleanVerifications(verifications);
+  VOTES = cleanVotes(votes);
+  rebuildList(); // first: records can only attach to levels that exist
+  RECORDS.splice(0, RECORDS.length, ...HAND_RECORDS, ...cleanRecords(records, LEVELS));
+  ONLINE_RATINGS = cleanRatings(ratings, LEVELS);
+}
+
+// Re-reads everything from the database. Returns true if anything changed. Throws if unreachable.
 async function loadRecords() {
-  const [data, ratings] = await Promise.all([readNode("records"), RATING_BUTTON_ENABLED ? readNode("ratings") : {}]);
-  const snapshot = JSON.stringify([data, ratings]);
+  const data = await Promise.all([
+    readNode("records"),
+    RATING_BUTTON_ENABLED ? readNode("ratings") : {},
+    VERIFICATIONS_ENABLED ? readNode("verifications") : {},
+    VERIFICATIONS_ENABLED ? readNode("votes") : {},
+  ]);
+  const snapshot = JSON.stringify(data);
   if (snapshot === recordsSnapshot) return false;
   recordsSnapshot = snapshot;
-  RECORDS.splice(0, RECORDS.length, ...HAND_RECORDS, ...cleanRecords(data, LEVELS));
-  ONLINE_RATINGS = cleanRatings(ratings, LEVELS);
+  rawData = data;
+  applyData();
   return true;
 }
 
@@ -40,3 +72,15 @@ const saveRating = (level, enjoyment) => writeRecord("ratings", {
   method: "POST",
   body: JSON.stringify({ player, level, enjoyment, at: { ".sv": "timestamp" } }),
 });
+
+const serverTime = { ".sv": "timestamp" };
+const saveVerification = ({ name, enjoyment, video, levelId, attempts, placement }) => writeRecord("verifications", {
+  method: "POST",
+  body: JSON.stringify({ name, player, enjoyment, video, levelId, attempts, placement, at: serverTime }),
+});
+// Suggestions are only ever added; the newest one per player counts.
+const saveVote = (verification, placement) => writeRecord("votes", {
+  method: "POST",
+  body: JSON.stringify({ verification, player, placement, at: serverTime }),
+});
+const deleteVerification = id => writeRecord(`verifications/${encodeURIComponent(id)}`, { method: "DELETE" });
