@@ -161,7 +161,7 @@ function submitPage() {
     <form class="panel narrow" id="form" novalidate>
       <label>Level<select name="level">${levelOptions(p => zone(p) !== "legacy" && !LEVELS[LIST[p - 1]].impossible)}</select></label>
       <p class="muted" id="need"></p>
-      <label>Record holder<input name="player" maxlength="30"></label>
+      <label>Record holder<input name="player" maxlength="30" value="${esc(player ?? "")}"></label>
       <label>Progress (%)<input name="progress" type="number" min="1" max="100" value="100"></label>
       <label>Video proof<input name="video" type="url" placeholder="https://youtu.be/…"></label>
       <label>Notes (optional)<textarea name="notes" maxlength="500" rows="2"></textarea></label>
@@ -232,6 +232,65 @@ function calculatorPage() {
   calc();
 }
 
+function signInPage() {
+  if (!FIREBASE_API_KEY) return notFound();
+  if (player) {
+    app.innerHTML = `<div class="panel narrow center"><h1 class="gd">Signed in</h1><p>You're <b>${esc(player)}</b>.</p>
+      <a class="btn" href="#/">Go to the list</a> <button class="btn" id="signout">Sign out</button></div>`;
+    document.getElementById("signout").onclick = () => { setPlayer(null); account(); signInPage(); };
+    return;
+  }
+  app.innerHTML = `
+    <h1 class="gd">Who are you?</h1>
+    <form class="panel narrow" id="auth" novalidate>
+      <div class="tabs" role="group" aria-label="Pick your player">${MEMBERS.map(m => `<button type="button" class="btn" data-name="${esc(m)}" aria-pressed="false">${esc(m)}</button>`).join("")}</div>
+      <div class="tabs" role="group" aria-label="First time or returning">
+        <button type="button" class="btn" data-claim="" aria-pressed="true">Sign in</button>
+        <button type="button" class="btn" data-claim="1" aria-pressed="false">First time: claim player</button>
+      </div>
+      <input name="username" autocomplete="username" hidden>
+      <label>Password<input name="password" type="password" autocomplete="current-password"></label>
+      <label id="again" hidden>Type it again<input name="again" type="password" autocomplete="new-password"></label>
+      <button class="btn" id="go">Sign in</button>
+      <p id="error" role="alert"></p>
+      <p class="center"><a href="#/" id="skip">Just browsing? View without signing in</a></p>
+    </form>`;
+  const form = document.getElementById("auth"), error = document.getElementById("error"), go = document.getElementById("go");
+  let name = "", claim = false;
+  const press = (attr, value) => form.querySelectorAll(`[data-${attr}]`).forEach(b => b.setAttribute("aria-pressed", b.dataset[attr] === value));
+  form.onclick = e => {
+    const d = e.target.dataset;
+    if (d.name !== undefined) { name = d.name; form.elements.username.value = name; press("name", name); }
+    else if (d.claim !== undefined) {
+      claim = !!d.claim;
+      press("claim", d.claim);
+      document.getElementById("again").hidden = !claim;
+      form.elements.password.autocomplete = claim ? "new-password" : "current-password";
+      go.textContent = claim ? "Claim player" : "Sign in";
+    } else return;
+    error.textContent = "";
+  };
+  document.getElementById("skip").onclick = () => store.set("browsing", "1");
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const { password, again } = form.elements;
+    error.textContent = !name ? "Pick your player first."
+      : password.value.length < 6 ? "Use at least 6 characters."
+      : claim && password.value !== again.value ? "Those passwords don't match." : "";
+    if (error.textContent) return;
+    go.disabled = true;
+    error.textContent = await authenticate(name, password.value, claim);
+    go.disabled = false;
+    if (!error.textContent && form.isConnected) { account(); location.hash = "#/"; }
+    else if (player) account();
+  };
+}
+
+function account() {
+  document.getElementById("account").innerHTML = !FIREBASE_API_KEY ? ""
+    : `<a class="btn" href="#/signin">${player ? esc(player) : "Sign in"}</a>`;
+}
+
 function notFound() {
   app.innerHTML = `<p class="panel center">Nothing here. <a href="#/">Back to the list</a></p>`;
 }
@@ -241,7 +300,7 @@ function route() {
   const pages = {
     "": () => listPage(), list: () => listPage(arg),
     level: () => { let n = arg; try { n = decodeURIComponent(arg); } catch {} levelPage(n); },
-    stats: statsPage, timemachine: timeMachinePage, submit: submitPage, calculator: calculatorPage,
+    stats: statsPage, timemachine: timeMachinePage, submit: submitPage, calculator: calculatorPage, signin: signInPage,
   };
   (Object.hasOwn(pages, page) ? pages[page] : notFound)();
   const current = page === "list" || page === "level" ? "#/" : `#/${page}`;
@@ -250,4 +309,7 @@ function route() {
 }
 
 addEventListener("hashchange", route);
+// First visit: ask who you are. Skipped once signed in or after "just browsing".
+if (FIREBASE_API_KEY && !player && !store.get("browsing") && !location.hash) history.replaceState(null, "", "#/signin");
+account();
 route();

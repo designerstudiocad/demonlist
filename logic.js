@@ -1,8 +1,8 @@
 // List rules and maths. No DOM in here, so test.js can run it in Node.
 
 // Tuning knobs. Same zones as pointercrate.
-const MAIN_END = 75;      // #1-75: records from the list percent up
-const EXTENDED_END = 150; // #76-150: 100% only. Below that is Legacy (no points).
+const MAIN_END = 50;      // #1-50: records from the list percent up
+const EXTENDED_END = 100; // #51-100: 100% only. Below that is Legacy (no points).
 const TOP_POINTS = 250;   // points for beating #1
 const DECAY = 0.97;       // each position down is worth 3% less
 

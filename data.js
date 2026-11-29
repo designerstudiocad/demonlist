@@ -2,6 +2,10 @@
 // THE ONLY FILE YOU EDIT. Run `node test.js` after editing.
 // =====================================================================
 
+// Sign-in: paste the Web API key from your Firebase project here (it is meant to be
+// public). While this is "", the site has no sign-in.
+const FIREBASE_API_KEY = "";
+
 // The four members. They show in the Stats Viewer even with 0 points.
 const MEMBERS = ["Beastness09", "IGotSkillz", "KingPenguin108", "Xriv2o"];
 

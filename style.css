@@ -59,7 +59,8 @@ main { width: min(1000px, 100% - 32px); margin: 20px auto 40px; flex: 1; }
 }
 .btn:hover { filter: brightness(1.12); transform: scale(1.03); }
 .tabs { margin-bottom: 16px; }
-.tabs .btn:not(.on) { background: linear-gradient(#5aa9ff, #1653b8); }
+.tabs .btn:not(.on):not([aria-pressed="true"]) { background: linear-gradient(#5aa9ff, #1653b8); }
+.btn:disabled { opacity: .6; cursor: wait; }
 
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
 aside ul { padding-left: 18px; }

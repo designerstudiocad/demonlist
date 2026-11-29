@@ -6,9 +6,11 @@ const L = require("./logic.js");
 assert.strictEqual(L.points(1, 100, 50), 250);
 assert.strictEqual(L.points(1, 50, 50), 25);       // 10% at list percent
 assert.strictEqual(L.points(1, 49, 50), 0);
-assert.strictEqual(L.points(76, 99, 50), 0);       // extended: 100% only
-assert.ok(L.points(76, 100, 50) > 0);
-assert.strictEqual(L.points(151, 100, 50), 0);     // legacy
+assert.strictEqual(L.points(51, 99, 50), 0);       // extended: 100% only
+assert.ok(L.points(51, 100, 50) > 0);
+assert.ok(L.points(50, 50, 50) > 0);
+assert.deepStrictEqual([50, 51, 100, 101].map(L.zone), ["main", "extended", "extended", "legacy"]);
+assert.strictEqual(L.points(101, 100, 50), 0);     // legacy
 assert.ok(L.points(2, 100, 50) < 250);
 
 const log = [
