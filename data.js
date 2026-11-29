@@ -193,4 +193,6 @@ const CHANGELOG = [
 // Records submitted on the site are saved in the database, not here. This is only for
 // records you want to add by hand, e.g. { player: "Xriv2o", level: "Cove", progress: 100 },
 // A level's verifier is counted as 100% automatically.
-const RECORDS = [];
+const RECORDS = [
+  { player: "Xriv2o", level: "Waver Gamer 3", progress: 100 },
+];
