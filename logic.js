@@ -83,17 +83,16 @@ function attachVerificationVideos(levels, records) {
   }
 }
 
-// Who may take a submitted record down: the admin, its record holder, or whoever sent it.
-// Hand-added records have no id. database.rules.json enforces the same thing.
-const canRemove = (r, who, admin, ownAllowed = true) =>
-  !!(r.id && who && (who === admin || (ownAllowed && (r.player === who || r.by === who))));
+// Only the record holder may take their submitted record down; nobody can remove anyone
+// else's. Hand-added records have no id. database.rules.json enforces the same thing.
+const canRemove = (r, who) => !!(r.id && who && r.player === who);
 
 // All records for a level, verification included, one per player (best), highest first.
 function levelRecords(name, levels, records) {
   const best = new Map();
   const { verifier, video, verifierAttempts, videoRecord } = levels[name];
   const all = [
-    ...(verifier ? [{ player: verifier, level: name, progress: 100, video, verification: true, ...(videoRecord && { id: videoRecord, by: verifier }), ...(verifierAttempts && { attempts: verifierAttempts }) }] : []),
+    ...(verifier ? [{ player: verifier, level: name, progress: 100, video, verification: true, ...(videoRecord && { id: videoRecord }), ...(verifierAttempts && { attempts: verifierAttempts }) }] : []),
     ...records.filter(r => r.level === name),
   ];
   for (const r of all) {

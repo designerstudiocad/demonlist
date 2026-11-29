@@ -3,7 +3,7 @@
     "records": {
       ".read": true,
       "$id": {
-        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === 'kingpenguin108@demonlist.example.com') || (data.exists() && !newData.exists() && (auth.token.email === data.child('player').val().toLowerCase() + '@demonlist.example.com' || auth.token.email === data.child('by').val().toLowerCase() + '@demonlist.example.com')))",
+        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === data.child('player').val().toLowerCase() + '@demonlist.example.com'))",
         ".validate": "newData.hasChildren(['player', 'level', 'progress', 'by', 'at'])",
         "player": {
           ".validate": "newData.isString() && newData.val().length <= 30"
@@ -37,7 +37,7 @@
     "ratings": {
       ".read": true,
       "$id": {
-        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === 'kingpenguin108@demonlist.example.com'))",
+        ".write": "auth != null && (!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/))",
         ".validate": "newData.hasChildren(['player', 'level', 'enjoyment', 'at'])",
         "player": {
           ".validate": "newData.isString() && auth.token.email === newData.val().toLowerCase() + '@demonlist.example.com'"
@@ -59,7 +59,7 @@
     "verifications": {
       ".read": true,
       "$id": {
-        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === 'kingpenguin108@demonlist.example.com'))",
+        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === data.child('player').val().toLowerCase() + '@demonlist.example.com'))",
         ".validate": "newData.hasChildren(['name', 'player', 'levelId', 'enjoyment', 'placement', 'listPercent', 'at'])",
         "name": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 50"
@@ -96,7 +96,7 @@
     "votes": {
       ".read": true,
       "$id": {
-        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === 'kingpenguin108@demonlist.example.com'))",
+        ".write": "auth != null && (!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/))",
         ".validate": "newData.hasChildren(['verification', 'player', 'placement', 'at'])",
         "verification": {
           ".validate": "newData.isString() && root.child('verifications').child(newData.val()).child('at').isNumber() && now < root.child('verifications').child(newData.val()).child('at').val() + 259200000"

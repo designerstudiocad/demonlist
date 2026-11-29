@@ -33,12 +33,12 @@ const RECORD_VIDEO_ENABLED = true;
 // first, then set this to true.
 const LIST_PERCENT_ENABLED = true;
 
-// Players removing their own submitted records. Publish database.rules.json first,
-// then set this to true. (ADMIN can always remove any submitted record.)
+// Players removing their own submissions (nobody can remove anyone else's). Publish
+// database.rules.json first, then set this to true. Until then only ADMIN's own buttons
+// show, because the old database rules refuse everyone else.
 const OWN_REMOVE_ENABLED = false;
 
-// Gets the "contact ... to fix a mistake" mention and can remove submitted records.
-// Changing this also means changing database.rules.json.
+// The name in the "contact ... to fix a mistake" messages.
 const ADMIN = "KingPenguin108";
 
 // The four members. They show in the Stats Viewer even with 0 points.

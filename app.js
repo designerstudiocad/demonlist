@@ -143,15 +143,16 @@ function videoDialog(name) {
   dialog.showModal();
 }
 
+const removalOn = () => OWN_REMOVE_ENABLED || player === ADMIN;
+
 // "Are you sure?" box before taking a record down. Resolves true only on Yes.
-function confirmRemove(holder, what, level) {
-  const mine = holder === player, who = mine ? "you" : esc(holder);
+function confirmRemove(what, level) {
   const warning = what === "record"
-    ? `${mine ? "You'll" : `${who} will`} lose list points and ${mine ? "you'll" : "they'll"} have to resubmit ${mine ? "your" : "the"} record again.`
-    : `The video will come off this level and ${mine ? "you'll" : `${who} will`} have to submit it again.`;
+    ? "You'll lose list points and you'll have to resubmit your record again."
+    : "The video will come off this level and you'll have to submit it again.";
   const dialog = document.getElementById("remove-box");
   dialog.innerHTML = `<h2 class="gd">Are you sure?</h2>
-    <p>Do you want to remove ${mine ? "your" : `${who}'s`} ${what} on <b>${esc(level)}</b>?</p>
+    <p>Do you want to remove your ${what} on <b>${esc(level)}</b>?</p>
     <p class="warn">${warning}</p>
     <form method="dialog"><button class="remove big-remove" value="yes">Yes, remove it</button> <button class="btn" value="no" autofocus>Cancel</button></form>`;
   dialog.returnValue = ""; // Escape must not reuse an earlier Yes
@@ -159,7 +160,7 @@ function confirmRemove(holder, what, level) {
   return new Promise(done => dialog.addEventListener("close", () => done(dialog.returnValue === "yes"), { once: true }));
 }
 
-const removable = r => canRemove(r, player, ADMIN, OWN_REMOVE_ENABLED);
+const removable = r => removalOn() && canRemove(r, player);
 
 function levelPage(name) {
   if (!Object.hasOwn(LEVELS, name)) return notFound();
@@ -187,7 +188,7 @@ function levelPage(name) {
       <h2 class="gd">Records</h2>
       <p class="muted">${!pos ? (l.unranked ? `Unranked: ${esc(l.unranked)}` : "This level is not on the list.") : l.impossible ? "No new records: impossible due to updates." : minProgress(pos, l.requirement) === null ? "No new records are accepted." : `${minProgress(pos, l.requirement)}% or better to qualify`}</p>
       <table><tr><th>Record holder</th><th>Progress</th>${RECORD_VIDEO_ENABLED ? "<th>Video</th>" : ""}${ATTEMPTS_ENABLED ? "<th>Attempts</th>" : ""}${records.some(removable) ? "<th>Fix</th>" : ""}</tr>
-      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td>${RECORD_VIDEO_ENABLED ? `<td>${videoLink(r.video)}</td>` : ""}${ATTEMPTS_ENABLED ? `<td>${r.attempts ? Number(r.attempts).toLocaleString("en-US") : "-"}</td>` : ""}${!records.some(removable) ? "" : `<td>${removable(r) ? `<button class="remove" data-id="${esc(r.id)}" data-who="${esc(r.player)}" data-what="${r.verification ? "verification video" : "record"}">${r.verification ? "Remove video" : "Remove"}</button>` : "-"}</td>`}</tr>`).join("")}
+      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td>${RECORD_VIDEO_ENABLED ? `<td>${videoLink(r.video)}</td>` : ""}${ATTEMPTS_ENABLED ? `<td>${r.attempts ? Number(r.attempts).toLocaleString("en-US") : "-"}</td>` : ""}${!records.some(removable) ? "" : `<td>${removable(r) ? `<button class="remove" data-id="${esc(r.id)}" data-what="${r.verification ? "verification video" : "record"}">${r.verification ? "Remove video" : "Remove"}</button>` : "-"}</td>`}</tr>`).join("")}
       </table>
       ${records.length ? "" : `<p class="muted">No records yet.</p>`}
     </section>
@@ -211,7 +212,7 @@ function levelPage(name) {
     navigator.clipboard ? navigator.clipboard.writeText(l.id).then(() => copyId.textContent = "Copied!", fail) : fail();
   };
   app.querySelectorAll(".remove").forEach(b => b.onclick = async () => {
-    if (!await confirmRemove(b.dataset.who, b.dataset.what, name)) return;
+    if (!await confirmRemove(b.dataset.what, name)) return;
     b.disabled = true;
     try {
       await deleteRecord(b.dataset.id);
@@ -472,7 +473,7 @@ function pendingCard(v) {
     <p class="big-note">Would place at <b>#${projected}</b>${below ? ` (above ${esc(below)})` : " (bottom of the list)"}</p>
     ${v.listPercent && zone(projected) === "main" ? `<p class="muted">On the Main List, so records would count from ${v.listPercent}%.</p>` : ""}
     ${voting}
-    ${player === ADMIN ? `<button type="button" class="remove" data-remove="${esc(v.id)}" data-name="${esc(v.name)}">Remove submission</button>` : ""}
+    ${player === v.player && removalOn() ? `<button type="button" class="remove" data-remove="${esc(v.id)}" data-name="${esc(v.name)}">Remove submission</button>` : ""}
   </article>`;
 }
 
