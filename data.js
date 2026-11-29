@@ -74,7 +74,7 @@ const LEVELS = {
   "Spikelandy Windscape": level("Beastness09"),
   "Spikeland": level("Beastness09"),
   "Oscar McClelin": level("Beastness09"),
-  "Problemcubic": level("Beastness09"),
+  "Problemcubic": level("Beastness09", { verifier: "IGotSkillz" }),
   "speedGEIST": level("Beastness09"),
   "Challenge II": level("IGotSkillz"),
   "TURUESU": level("Beastness09"),
