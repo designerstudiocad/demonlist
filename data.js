@@ -27,7 +27,7 @@ const VERIFICATIONS_ENABLED = true;
 
 // Optional completion video link on record submissions. Publish database.rules.json
 // first, then set this to true.
-const RECORD_VIDEO_ENABLED = false;
+const RECORD_VIDEO_ENABLED = true;
 
 // Gets the "contact ... to fix a mistake" mention and can remove submitted records.
 // Changing this also means changing database.rules.json.
