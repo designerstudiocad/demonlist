@@ -94,7 +94,7 @@ const LEVELS = {
   "Cancer": level("Beastness09"),
   "RIP Michigun 2": level("IGotSkillz"),
   "EEEEEK spooder": level("Beastness09"),
-  "Moi Challenge 1": level("Beastness09"),
+  "Moi Challenge 1": level("Beastness09", { id: "80916245" }),
   "Destructo Challer": level("Beastness09", { id: "90381755" }),
   "waver gamer": level("Beastness09", { id: "85876233" }),
 
