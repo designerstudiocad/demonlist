@@ -38,6 +38,24 @@ function listAt(changelog, date = "9999-12-31") {
   return list;
 }
 
+// Every time a level's position changed, oldest first, with what caused it.
+// from/to are positions; null = not on the list.
+// ponytail: replays the whole changelog per level page; fine for hundreds of lines.
+function positionHistory(changelog, name) {
+  const history = [], list = [];
+  const where = n => list.indexOf(n) + 1 || null;
+  for (const c of changelog) {
+    const from = where(name), otherFrom = where(c.level);
+    if (otherFrom) list.splice(otherFrom - 1, 1);
+    if (c.to !== null) list.splice(c.to - 1, 0, c.level);
+    const to = where(name);
+    if (from === to) continue;
+    const cause = c.to === null ? "removed" : !otherFrom ? "added" : "moved";
+    history.push({ date: c.date, from, to, cause, by: c.level });
+  }
+  return history;
+}
+
 // All records for a level, verification included, one per player (best), highest first.
 function levelRecords(name, levels, records) {
   const best = new Map();
@@ -98,5 +116,5 @@ function checkSubmission(sub, list, levels, records) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { zone, minProgress, points, listAt, levelRecords, playerStats, checkSubmission };
+  module.exports = { zone, minProgress, points, listAt, positionHistory, levelRecords, playerStats, checkSubmission };
 }

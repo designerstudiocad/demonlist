@@ -89,6 +89,26 @@ function levelPage(name) {
       ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td><td>${pos ? points(pos, r.progress, l.requirement) : 0}</td></tr>`).join("")}
       </table>
       ${records.length ? "" : `<p class="muted">No records yet.</p>`}
+    </section>
+    ${historySection(name)}`;
+}
+
+function historySection(name) {
+  const rows = positionHistory(CHANGELOG, name).map(h => {
+    const change = h.from === null ? "New" : h.to === null ? "Removed"
+      : h.to < h.from ? `<span class="up">▲ ${h.from - h.to}</span>` : `<span class="down">▼ ${h.to - h.from}</span>`;
+    const other = () => levelLink(h.by, LIST.indexOf(h.by) + 1 || Infinity);
+    const reason = h.by === name
+      ? { added: "Added to the list", moved: "Moved", removed: "Removed from the list" }[h.cause]
+      : h.cause === "removed" ? `${other()} was removed`
+      : h.cause === "added" ? `${other()} was added above`
+      : `${other()} was moved ${h.to > h.from ? "above" : "below"}`;
+    return `<tr><td>${esc(h.date)}</td><td>${change}</td><td>${h.to === null ? "-" : `#${h.to}`}</td><td>${reason}</td></tr>`;
+  });
+  if (!rows.length) return "";
+  return `<section class="panel center">
+      <h2 class="gd">Position History</h2>
+      <table><tr><th>Date</th><th>Change</th><th>Position</th><th>Reason</th></tr>${rows.join("")}</table>
     </section>`;
 }
 

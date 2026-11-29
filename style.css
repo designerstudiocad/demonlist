@@ -97,6 +97,9 @@ input, select, textarea { display: block; width: 100%; margin-top: 4px; padding:
 .gd .outside, .outside { color: #4da3ff; }
 .card .warn, .warn { color: #ff8a8a; font-weight: 900; font-size: .9rem; }
 
+.up { color: #7dff3a; font-weight: 900; }
+.down { color: #ff8a8a; font-weight: 900; }
+
 /* list zones in the stats viewer */
 a.main { font-weight: 900; }
 a.legacy { opacity: .65; }

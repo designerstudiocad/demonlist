@@ -24,6 +24,11 @@ assert.deepStrictEqual(L.listAt(log, "2026-02-01"), ["B", "A"]);
 assert.deepStrictEqual(L.listAt(log, "2026-03-15"), ["A", "B"]);
 assert.deepStrictEqual(L.listAt(log), ["A"]);
 
+const brief = h => h.map(e => [e.date.slice(5, 7), e.from, e.to, e.cause, e.by].join(" "));
+assert.deepStrictEqual(brief(L.positionHistory(log, "A")), ["01  1 added A", "02 1 2 added B", "03 2 1 moved A"]);
+assert.deepStrictEqual(brief(L.positionHistory(log, "B")), ["02  1 added B", "03 1 2 moved A", "04 2  removed B"]);
+assert.deepStrictEqual(L.positionHistory(log, "Z"), []);
+
 const levels = { A: { creators: ["x"], publisher: "x", verifier: "v", requirement: 50 } };
 const recs = [{ player: "p", level: "A", progress: 100 }, { player: "p", level: "A", progress: 60 }];
 const stats = L.playerStats(["A"], levels, recs);
