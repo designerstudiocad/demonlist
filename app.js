@@ -143,6 +143,22 @@ function videoDialog(name) {
   dialog.showModal();
 }
 
+// "Are you sure?" box before taking a record down. Resolves true only on Yes.
+function confirmRemove(holder, what, level) {
+  const mine = holder === player, who = mine ? "you" : esc(holder);
+  const warning = what === "record"
+    ? `${mine ? "You'll" : `${who} will`} lose list points and ${mine ? "you'll" : "they'll"} have to resubmit ${mine ? "your" : "the"} record again.`
+    : `The video will come off this level and ${mine ? "you'll" : `${who} will`} have to submit it again.`;
+  const dialog = document.getElementById("remove-box");
+  dialog.innerHTML = `<h2 class="gd">Are you sure?</h2>
+    <p>Do you want to remove ${mine ? "your" : `${who}'s`} ${what} on <b>${esc(level)}</b>?</p>
+    <p class="warn">${warning}</p>
+    <form method="dialog"><button class="remove big-remove" value="yes">Yes, remove it</button> <button class="btn" value="no" autofocus>Cancel</button></form>`;
+  dialog.returnValue = ""; // Escape must not reuse an earlier Yes
+  dialog.showModal();
+  return new Promise(done => dialog.addEventListener("close", () => done(dialog.returnValue === "yes"), { once: true }));
+}
+
 const removable = r => canRemove(r, player, ADMIN, OWN_REMOVE_ENABLED);
 
 function levelPage(name) {
@@ -177,7 +193,8 @@ function levelPage(name) {
     </section>
     ${historySection(name)}
     <dialog class="panel popup" id="rate"></dialog>
-    <dialog class="panel popup" id="video-dialog"></dialog>`;
+    <dialog class="panel popup" id="video-dialog"></dialog>
+    <dialog class="panel popup" id="remove-box"></dialog>`;
   const videoOpen = document.getElementById("video-open");
   if (videoOpen) videoOpen.onclick = () => videoDialog(name);
   const rateOpen = document.getElementById("rate-open");
@@ -194,7 +211,7 @@ function levelPage(name) {
     navigator.clipboard ? navigator.clipboard.writeText(l.id).then(() => copyId.textContent = "Copied!", fail) : fail();
   };
   app.querySelectorAll(".remove").forEach(b => b.onclick = async () => {
-    if (!confirm(`Remove ${b.dataset.who}'s ${b.dataset.what} on ${name}? This can't be undone.`)) return;
+    if (!await confirmRemove(b.dataset.who, b.dataset.what, name)) return;
     b.disabled = true;
     try {
       await deleteRecord(b.dataset.id);
