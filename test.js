@@ -1,0 +1,63 @@
+// Run with: node test.js  (also checks data.js for typos)
+const assert = require("assert");
+const fs = require("fs");
+const L = require("./logic.js");
+
+assert.strictEqual(L.points(1, 100, 50), 250);
+assert.strictEqual(L.points(1, 50, 50), 25);       // 10% at list percent
+assert.strictEqual(L.points(1, 49, 50), 0);
+assert.strictEqual(L.points(76, 99, 50), 0);       // extended: 100% only
+assert.ok(L.points(76, 100, 50) > 0);
+assert.strictEqual(L.points(151, 100, 50), 0);     // legacy
+assert.ok(L.points(2, 100, 50) < 250);
+
+const log = [
+  { date: "2026-01-01", level: "A", to: 1 },
+  { date: "2026-02-01", level: "B", to: 1 },
+  { date: "2026-03-01", level: "A", to: 1 },
+  { date: "2026-04-01", level: "B", to: null },
+];
+assert.deepStrictEqual(L.listAt(log, "2025-12-31"), []);
+assert.deepStrictEqual(L.listAt(log, "2026-02-01"), ["B", "A"]);
+assert.deepStrictEqual(L.listAt(log, "2026-03-15"), ["A", "B"]);
+assert.deepStrictEqual(L.listAt(log), ["A"]);
+
+const levels = { A: { creators: ["x"], publisher: "x", verifier: "v", requirement: 50 } };
+const recs = [{ player: "p", level: "A", progress: 100 }, { player: "p", level: "A", progress: 60 }];
+const stats = L.playerStats(["A"], levels, recs);
+assert.strictEqual(stats.find(s => s.name === "p").score, 250); // best record only
+assert.strictEqual(stats.find(s => s.name === "v").rank, 1);    // verifier scores, ties share rank
+assert.strictEqual(stats.find(s => s.name === "x").score, 0);   // creating gives no points
+
+const sub = { level: "A", player: "new", progress: 50, video: "https://youtu.be/x" };
+assert.strictEqual(L.checkSubmission(sub, ["A"], levels, recs), "");
+for (const bad of [{ progress: 49 }, { progress: 101 }, { progress: NaN }, { video: "nope" }, { player: " " }, { player: "P" }, { level: "Z" }]) {
+  assert.ok(L.checkSubmission({ ...sub, ...bad }, ["A"], levels, recs), JSON.stringify(bad));
+}
+
+// unknown list percent = 100% only; unknown verifier = no verification record
+assert.strictEqual(L.points(1, 99, null), 0);
+assert.strictEqual(L.points(1, 100, null), 250);
+const tba = { A: { ...levels.A, verifier: null, requirement: null } };
+assert.deepStrictEqual(L.levelRecords("A", tba, []), []);
+assert.ok(L.checkSubmission(sub, ["A"], tba, []));
+assert.ok(L.checkSubmission(sub, ["A"], { A: { ...levels.A, impossible: true } }, []));
+assert.strictEqual(L.playerStats(["A"], tba, [], ["idle"]).find(s => s.name === "idle").score, 0);
+
+// data.js sanity
+const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, MEMBERS, LAST_ADDED };")();
+data.CHANGELOG.forEach((c, i) => {
+  assert.ok(data.LEVELS[c.level], `CHANGELOG: unknown level "${c.level}"`);
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(c.date), `CHANGELOG: bad date "${c.date}"`);
+  assert.ok(!i || c.date >= data.CHANGELOG[i - 1].date, `CHANGELOG: not oldest-first at ${c.date}`);
+  assert.ok(c.to === null || (Number.isInteger(c.to) && c.to >= 1 && c.to <= L.listAt(data.CHANGELOG.slice(0, i)).filter(n => n !== c.level).length + 1),
+    `CHANGELOG: bad position ${c.to} for "${c.level}"`);
+});
+for (const [name, l] of Object.entries(data.LEVELS)) {
+  assert.ok(l.requirement === null || Number.isInteger(l.requirement) && l.requirement >= 1 && l.requirement <= 100, `${name}: bad requirement`);
+}
+for (const n of Object.values(data.LAST_ADDED)) assert.ok(n === null || data.LEVELS[n], `LAST_ADDED: unknown level "${n}"`);
+const current = L.listAt(data.CHANGELOG);
+for (const [name, l] of Object.entries(data.LEVELS)) assert.ok(!l.unranked !== !current.includes(name), `${name}: must be either ranked or unranked`);
+for (const r of data.RECORDS) assert.ok(data.LEVELS[r.level], `RECORDS: unknown level "${r.level}"`);
+console.log("All checks passed.");

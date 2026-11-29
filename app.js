@@ -1,0 +1,253 @@
+const app = document.getElementById("app");
+const LIST = listAt(CHANGELOG);
+
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const levelLink = (name, pos) => `<a class="${zone(pos)}" href="#/level/${encodeURIComponent(name)}">${esc(name)}</a>`;
+const ytId = url => (url || "").match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/)?.[1];
+const videoLink = url => /^https?:/i.test(url || "") ? `<a href="${esc(url)}" target="_blank" rel="noopener">Video</a>` : "-";
+const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
+
+// Our own demon face, drawn here so there are no image files.
+const DEMON = `<svg class="demon" viewBox="0 0 100 100" aria-hidden="true">
+  <path d="M20 34 8 4l32 18zM80 34 92 4 60 22z" fill="#e8e0d0" stroke="#000" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="50" cy="56" r="38" fill="#d92332" stroke="#000" stroke-width="5"/>
+  <path d="m26 40 18 9-4 9-13-4zM74 40l-18 9 4 9 13-4z" fill="#fff" stroke="#000" stroke-width="3"/>
+  <path d="M28 68q22 12 44 0-6 22-22 22T28 68z" fill="#fff" stroke="#000" stroke-width="4" stroke-linejoin="round"/>
+</svg>`;
+
+const nameHtml = name => `<span class="${LEVELS[name].outsideVerified ? "outside" : ""}">${esc(name)}</span>${LEVELS[name].impossible ? "*" : ""}`;
+const pct = req => req === null ? "TBA" : `${req}%`;
+
+function cards(names) {
+  if (!names.length) return `<p class="panel">No levels here yet.</p>`;
+  return names.map(([name, pos]) => {
+    const l = LEVELS[name], id = ytId(l.video);
+    return `<a class="panel card" href="#/level/${encodeURIComponent(name)}">
+      <div class="thumb">${id ? `<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="">` : DEMON}</div>
+      <div>
+        <h2 class="gd">${pos ? `#${pos} – ` : "N/A – "}${nameHtml(name)}</h2>
+        <p>published by <b>${esc(l.publisher)}</b></p>
+        <p class="muted">${!pos ? `Unranked: ${esc(l.unranked || "removed")}` : zone(pos) === "legacy" ? "Legacy: no points" : `${points(pos, 100, l.requirement)} points · list percent ${zone(pos) === "main" ? pct(l.requirement) : "100%"}`}</p>
+        ${l.impossible ? `<p class="warn">Impossible due to updates</p>` : ""}
+      </div></a>`;
+  }).join("");
+}
+
+const ZONES = { main: "Main List", extended: "Extended List", legacy: "Legacy List" };
+const TABS = { ...ZONES, unranked: "N/A" };
+
+function listPage(tab = "main") {
+  if (!Object.hasOwn(TABS, tab)) tab = "main";
+  app.innerHTML = `
+    <div class="tabs">${Object.entries(TABS).map(([k, v]) => `<a class="btn ${k === tab ? "on" : ""}" href="#/list/${k}">${v}</a>`).join("")}</div>
+    <div class="columns">
+      <section>${cards(tab === "unranked"
+        ? Object.keys(LEVELS).filter(n => LEVELS[n].unranked).map(n => [n, 0])
+        : LIST.map((n, i) => [n, i + 1]).filter(([, pos]) => zone(pos) === tab))}</section>
+      <div>
+      <aside class="panel">
+        <h3 class="gd">Guidelines</h3>
+        <ul>
+          <li><b>Main List</b> (#1–${MAIN_END}): records count from the level's list percent.</li>
+          <li><b>Extended List</b> (#${MAIN_END + 1}–${EXTENDED_END}): only 100% counts.</li>
+          <li><b>Legacy List</b> (#${EXTENDED_END + 1}+): no new records, no points.</li>
+          <li>Every record needs video proof.</li>
+          <li>No hacks, noclip or other cheats.</li>
+          <li>Until a level's list percent is set (TBA), only 100% counts.</li>
+          <li><span class="outside">Blue name</span>: verified by someone outside the group.</li>
+          <li><b>*</b> Impossible due to updates.</li>
+        </ul>
+        <a class="btn" href="#/submit">Submit a record</a>
+      </aside>
+      <aside class="panel">
+        <h3 class="gd">Last level added</h3>
+        ${MEMBERS.map(m => `<p><b>${esc(m)}</b>: ${LAST_ADDED[m] ? levelLink(LAST_ADDED[m], LIST.indexOf(LAST_ADDED[m]) + 1) : "N/A"}</p>`).join("")}
+      </aside>
+      </div>
+    </div>`;
+}
+
+function levelPage(name) {
+  if (!Object.hasOwn(LEVELS, name)) return notFound();
+  const l = LEVELS[name], pos = LIST.indexOf(name) + 1, id = ytId(l.video);
+  const records = levelRecords(name, LEVELS, RECORDS);
+  const facts = [["Level ID", l.id ?? "TBA"], ["Password", l.password ?? "TBA"]];
+  if (pos) {
+    facts.push(["Points (100%)", points(pos, 100, l.requirement)]);
+    if (zone(pos) === "main" && l.requirement !== null) facts.push([`Points (${l.requirement}%)`, points(pos, l.requirement, l.requirement)]);
+  }
+  app.innerHTML = `
+    <article class="panel center">
+      <h1 class="gd">${pos ? `#${pos} – ` : ""}${nameHtml(name)}</h1>
+      ${l.impossible ? `<p class="warn">Impossible due to updates</p>` : ""}
+      <p>by <b>${l.creators.map(esc).join(", ")}</b> · published by <b>${esc(l.publisher)}</b> · verified by <b>${esc(l.verifier ?? (l.outsideVerified ? "someone outside the group (name TBA)" : "TBA"))}</b></p>
+      ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(name)} verification" allowfullscreen></iframe>` : `<div class="novideo">${DEMON}<p class="muted">No verification video yet</p></div>`}
+      <div class="facts">${facts.map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span></div>`).join("")}</div>
+    </article>
+    <section class="panel center">
+      <h2 class="gd">Records</h2>
+      <p class="muted">${!pos ? (l.unranked ? `Unranked: ${esc(l.unranked)}` : "This level is not on the list.") : l.impossible ? "No new records: impossible due to updates." : minProgress(pos, l.requirement) === null ? "No new records are accepted." : `${minProgress(pos, l.requirement)}% or better to qualify`}</p>
+      <table><tr><th>Record holder</th><th>Progress</th><th>Points</th><th>Proof</th></tr>
+      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td><td>${pos ? points(pos, r.progress, l.requirement) : 0}</td><td>${videoLink(r.video)}</td></tr>`).join("")}
+      </table>
+      ${records.length ? "" : `<p class="muted">No records yet.</p>`}
+    </section>`;
+}
+
+function statsPage() {
+  const players = playerStats(LIST, LEVELS, RECORDS, MEMBERS);
+  app.innerHTML = `
+    <h1 class="gd">Stats Viewer</h1>
+    <div class="columns stats">
+      <section class="panel">
+        <input id="search" type="search" placeholder="Search players…" aria-label="Search players">
+        <ol id="players">${players.map((p, i) => `<li><button data-i="${i}"><span>#${p.rank} ${esc(p.name)}</span><span>${p.score}</span></button></li>`).join("")}</ol>
+      </section>
+      <section class="panel center" id="detail"></section>
+    </div>`;
+  const detail = document.getElementById("detail");
+  const show = i => {
+    const p = players[i];
+    if (!p) return detail.innerHTML = "<p>No players yet.</p>";
+    const links = a => a.length ? [...a].sort((x, y) => x.pos - y.pos).map(d => levelLink(d.name, d.pos) + (d.progress < 100 ? ` (${Number(d.progress)}%)` : "")).join(" · ") : "None";
+    const beaten = [...p.completed, ...p.verified].sort((a, b) => a.pos - b.pos);
+    const count = z => beaten.filter(d => zone(d.pos) === z).length;
+    detail.innerHTML = `<h2 class="gd">${esc(p.name)}</h2>
+      <div class="facts">
+        <div><b>Rank</b><span>#${p.rank}</span></div>
+        <div><b>Score</b><span>${p.score}</span></div>
+        <div><b>Main / Ext. / Legacy beaten</b><span>${count("main")} / ${count("extended")} / ${count("legacy")}</span></div>
+        <div><b>Hardest</b><span>${beaten[0] ? levelLink(beaten[0].name, beaten[0].pos) : "None"}</span></div>
+      </div>
+      ${[["Completed", p.completed], ["Verified", p.verified], ["Progress on", p.progress], ["Created", p.created], ["Published", p.published]]
+        .map(([title, a]) => `<h3>${title} (${a.length})</h3><p>${links(a)}</p>`).join("")}`;
+    document.querySelectorAll("#players button").forEach(b => b.classList.toggle("on", +b.dataset.i === i));
+  };
+  document.getElementById("players").onclick = e => {
+    const b = e.target.closest("button");
+    if (b) show(+b.dataset.i);
+  };
+  document.getElementById("search").oninput = e => {
+    const q = e.target.value.toLowerCase();
+    document.querySelectorAll("#players li").forEach((li, i) => li.hidden = !players[i].name.toLowerCase().includes(q));
+  };
+  show(0);
+}
+
+function timeMachinePage() {
+  const first = CHANGELOG[0]?.date ?? today();
+  app.innerHTML = `
+    <h1 class="gd">Time Machine</h1>
+    <div class="panel center">
+      <label>Show the list as it was on <input id="date" type="date" min="${first}" max="${today()}" value="${today()}"></label>
+      <p class="muted">History starts ${first}. Points shown are what each position and list percent are worth under today's rules.</p>
+    </div>
+    <div id="then"></div>`;
+  const input = document.getElementById("date");
+  const render = () => document.getElementById("then").innerHTML = cards(listAt(CHANGELOG, input.value || today()).map((n, i) => [n, i + 1]));
+  input.oninput = render;
+  render();
+}
+
+const levelOptions = filter => LIST.map((n, i) => [n, i + 1]).filter(([, p]) => filter(p))
+  .map(([n, p]) => `<option value="${esc(n)}">#${p} – ${esc(n)}</option>`).join("");
+
+// ponytail: no server, so the form checks the record and builds a message to send to
+// the list owner, who adds it to data.js. A Discord webhook or form service could
+// send it automatically (a webhook URL in public JS can be spammed).
+function submitPage() {
+  app.innerHTML = `
+    <h1 class="gd">Submit a Record</h1>
+    <form class="panel narrow" id="form" novalidate>
+      <label>Level<select name="level">${levelOptions(p => zone(p) !== "legacy" && !LEVELS[LIST[p - 1]].impossible)}</select></label>
+      <p class="muted" id="need"></p>
+      <label>Record holder<input name="player" maxlength="30"></label>
+      <label>Progress (%)<input name="progress" type="number" min="1" max="100" value="100"></label>
+      <label>Video proof<input name="video" type="url" placeholder="https://youtu.be/…"></label>
+      <label>Notes (optional)<textarea name="notes" maxlength="500" rows="2"></textarea></label>
+      <button class="btn">Create submission</button>
+      <p id="error" role="alert"></p>
+      <div id="result" hidden>
+        <p>Looks good! <b>Copy this and send it to the list mods.</b> It isn't sent automatically.</p>
+        <textarea id="message" rows="6" readonly aria-label="Submission message"></textarea>
+        <button type="button" class="btn" id="copy">Copy</button>
+      </div>
+    </form>`;
+  const form = document.getElementById("form"), result = document.getElementById("result"),
+    error = document.getElementById("error"), copy = document.getElementById("copy"),
+    message = document.getElementById("message");
+  const need = () => {
+    const name = form.elements.level.value;
+    document.getElementById("need").textContent = name
+      ? `Needs ${minProgress(LIST.indexOf(name) + 1, LEVELS[name].requirement)}% or better.` : "";
+  };
+  form.oninput = () => { result.hidden = true; error.textContent = ""; copy.textContent = "Copy"; need(); };
+  form.onsubmit = e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(form));
+    const sub = { level: f.level || "", player: f.player.trim(), progress: Number(f.progress), video: f.video.trim() };
+    error.textContent = checkSubmission(sub, LIST, LEVELS, RECORDS);
+    result.hidden = !!error.textContent;
+    message.value = `NEW RECORD SUBMISSION\nLevel: ${sub.level}\nPlayer: ${sub.player}\nProgress: ${sub.progress}%\nVideo: ${sub.video}` + (f.notes.trim() ? `\nNotes: ${f.notes.trim()}` : "");
+  };
+  copy.onclick = () => {
+    // clipboard API can be missing or refused; then select the text for a manual copy
+    const fail = () => { message.select(); copy.textContent = "Press Ctrl/Cmd+C"; };
+    navigator.clipboard ? navigator.clipboard.writeText(message.value).then(() => copy.textContent = "Copied!", fail) : fail();
+  };
+  need();
+}
+
+function calculatorPage() {
+  app.innerHTML = `
+    <h1 class="gd">Points Calculator</h1>
+    <div class="panel narrow">
+      <label>Fill from a level<select id="from"><option value="">Custom</option>${levelOptions(() => true)}</select></label>
+      <label>List position<input id="pos" type="number" min="1" value="1"></label>
+      <label>List percent (%)<input id="req" type="number" min="1" max="100" value="50"></label>
+      <label>Your progress (%)<input id="prog" type="number" min="1" max="100" value="100"></label>
+      <div id="out" aria-live="polite"></div>
+    </div>`;
+  const $ = id => document.getElementById(id);
+  const calc = () => {
+    const pos = +$("pos").value, req = +$("req").value, prog = +$("prog").value;
+    const whole = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
+    if (!whole(pos, 9999) || !whole(req, 100) || !whole(prog, 100)) {
+      return $("out").innerHTML = "<p>Use whole numbers: position 1 or higher, percentages 1–100.</p>";
+    }
+    const min = minProgress(pos, req);
+    const rows = [...new Set([min, prog, 100, ...[10, 20, 30, 40, 50, 60, 70, 80, 90, 99].filter(p => p > min)])]
+      .filter(p => p !== null).sort((a, b) => a - b);
+    $("out").innerHTML = `
+      <p class="big gd">${points(pos, prog, req)} pts</p>
+      <p>${ZONES[zone(pos)]} · ${min === null ? "no records or points" : prog < min ? `${prog}% doesn't qualify, needs ${min}%` : `for ${prog}% on #${pos}`}</p>
+      ${min === null ? "" : `<table><tr><th>Progress</th><th>Points</th></tr>${rows.filter(p => p >= min).map(p => `<tr class="${p === prog ? "full" : ""}"><td>${p}%${p === min && min < 100 ? " (list %)" : ""}</td><td>${points(pos, p, req)}</td></tr>`).join("")}</table>`}`;
+  };
+  $("from").onchange = () => {
+    const name = $("from").value;
+    if (name) { $("pos").value = LIST.indexOf(name) + 1; $("req").value = LEVELS[name].requirement ?? 100; }
+    calc();
+  };
+  ["pos", "req", "prog"].forEach(id => $(id).oninput = () => { if (id !== "prog") $("from").value = ""; calc(); });
+  calc();
+}
+
+function notFound() {
+  app.innerHTML = `<p class="panel center">Nothing here. <a href="#/">Back to the list</a></p>`;
+}
+
+function route() {
+  const [page = "", arg = ""] = location.hash.slice(2).split("/");
+  const pages = {
+    "": () => listPage(), list: () => listPage(arg),
+    level: () => { let n = arg; try { n = decodeURIComponent(arg); } catch {} levelPage(n); },
+    stats: statsPage, timemachine: timeMachinePage, submit: submitPage, calculator: calculatorPage,
+  };
+  (Object.hasOwn(pages, page) ? pages[page] : notFound)();
+  const current = page === "list" || page === "level" ? "#/" : `#/${page}`;
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === current));
+  scrollTo(0, 0);
+}
+
+addEventListener("hashchange", route);
+route();
