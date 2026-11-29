@@ -92,7 +92,7 @@ const LEVELS = {
   "IAYGOSYAOIYA": level("Beastness09"),
   "chal swap w skilazzz": level("Beastness09", { impossible: true }),
   "Crimson Chaos": level("IGotSkillz"),
-  "BLADK NUTS": level("Beastness09"),
+  "BLADK NUTS": level("Beastness09", { id: "90008899" }),
   "DeCode UFO x20": level("IGotSkillz"),
   "Skillz Challenge 2": level("Beastness09", { id: "84430752" }),
   "Cancer": level("Beastness09", { id: "72272386" }),
