@@ -10,9 +10,9 @@ const FIREBASE_API_KEY = "AIzaSyAh9PvfFrlxrdpolgq305xGSGPgBoWE_kM";
 // Submitted records are saved there. Its rules are in database.rules.json.
 const DATABASE_URL = "https://demonlist-52361-default-rtdb.firebaseio.com";
 
-// Optional attempt counts on submissions. The database refuses them until the new
-// database.rules.json is published, so keep false until then.
-const ATTEMPTS_ENABLED = false;
+// Optional attempt counts on submissions. The database must have the current
+// database.rules.json published, or it refuses submissions that include them.
+const ATTEMPTS_ENABLED = true;
 
 // Gets the "contact ... to fix a mistake" mention and can remove submitted records.
 // Changing this also means changing database.rules.json.
