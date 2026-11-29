@@ -29,9 +29,9 @@ function points(pos, progress, req) {
 // Difficulty faces by list position: [last position with this face, file in faces/, name].
 // Bands were chosen by the group; edit the numbers to move them.
 const FACES = [
-  [10, "demon-extreme", "Extreme Demon"], [19, "demon-insane", "Insane Demon"], [28, "demon-hard", "Hard Demon"],
-  [34, "demon-medium", "Medium Demon"], [40, "demon-easy", "Easy Demon"], [46, "insane", "Insane"],
-  [52, "harder", "Harder"], [65, "hard", "Hard"], [67, "normal", "Normal"], [Infinity, "easy", "Easy"],
+  [10, "demon-extreme", "Extreme Demon"], [18, "demon-insane", "Insane Demon"], [27, "demon-hard", "Hard Demon"],
+  [33, "demon-medium", "Medium Demon"], [39, "demon-easy", "Easy Demon"], [45, "insane", "Insane"],
+  [51, "harder", "Harder"], [63, "hard", "Hard"], [65, "normal", "Normal"], [Infinity, "easy", "Easy"],
 ];
 const UNRANKED_FACE = ["unrated", "N/A"];
 
