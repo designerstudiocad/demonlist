@@ -29,6 +29,14 @@ assert.deepStrictEqual(brief(L.positionHistory(log, "A")), ["01  1 added A", "02
 assert.deepStrictEqual(brief(L.positionHistory(log, "B")), ["02  1 added B", "03 1 2 moved A", "04 2  removed B"]);
 assert.deepStrictEqual(L.positionHistory(log, "Z"), []);
 
+const tiers = n => Array.from({ length: n }, (_, i) => L.faceFor(i + 1, n)[1]);
+assert.deepStrictEqual(L.FACES.map(f => tiers(70).filter(t => t === f[1]).length), [9, 9, 9, 9, 9, 9, 8, 8]);
+assert.strictEqual(tiers(70)[0], "Extreme Demon");
+assert.strictEqual(tiers(70)[69], "Easy");
+assert.deepStrictEqual(tiers(3), ["Extreme Demon", "Hard Demon", "Easy Demon"]);
+assert.strictEqual(L.faceFor(0, 70)[1], "N/A");
+for (const [file] of [...L.FACES, ["unrated"]]) assert.ok(fs.existsSync(`${__dirname}/faces/${file}.png`), file);
+
 const levels = { A: { creators: ["x"], publisher: "x", verifier: "v", requirement: 50 } };
 const recs = [{ player: "p", level: "A", progress: 100 }, { player: "p", level: "A", progress: 60 }];
 const stats = L.playerStats(["A"], levels, recs);

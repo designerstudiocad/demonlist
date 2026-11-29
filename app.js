@@ -6,23 +6,21 @@ const levelLink = (name, pos) => `<a class="${zone(pos)}" href="#/level/${encode
 const ytId = url => (url || "").match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/)?.[1];
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
 
-// Our own demon face, drawn here so there are no image files.
-const DEMON = `<svg class="demon" viewBox="0 0 100 100" aria-hidden="true">
-  <path d="M20 34 8 4l32 18zM80 34 92 4 60 22z" fill="#e8e0d0" stroke="#000" stroke-width="4" stroke-linejoin="round"/>
-  <circle cx="50" cy="56" r="38" fill="#d92332" stroke="#000" stroke-width="5"/>
-  <path d="m26 40 18 9-4 9-13-4zM74 40l-18 9 4 9 13-4z" fill="#fff" stroke="#000" stroke-width="3"/>
-  <path d="M28 68q22 12 44 0-6 22-22 22T28 68z" fill="#fff" stroke="#000" stroke-width="4" stroke-linejoin="round"/>
-</svg>`;
+// Real GD difficulty face, picked by list position (see faceFor in logic.js).
+function faceImg(pos, total = LIST.length) {
+  const [file, label] = faceFor(pos, total);
+  return `<figure class="face"><img src="faces/${file}.png" alt="" width="84" height="84"><figcaption>${label}</figcaption></figure>`;
+}
 
 const nameHtml = name => `<span class="${LEVELS[name].outsideVerified ? "outside" : ""}">${esc(name)}</span>${LEVELS[name].impossible ? "*" : ""}`;
 const pct = req => req === null ? "TBA" : `${req}%`;
 
-function cards(names) {
+function cards(names, total = LIST.length) {
   if (!names.length) return `<p class="panel">No levels here yet.</p>`;
   return names.map(([name, pos]) => {
-    const l = LEVELS[name], id = ytId(l.video);
+    const l = LEVELS[name];
     return `<a class="panel card" href="#/level/${encodeURIComponent(name)}">
-      <div class="thumb">${id ? `<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="">` : DEMON}</div>
+      <div class="thumb">${faceImg(pos, total)}</div>
       <div>
         <h2 class="gd">${pos ? `#${pos} – ` : "N/A – "}${nameHtml(name)}</h2>
         <p>published by <b>${esc(l.publisher)}</b></p>
@@ -77,9 +75,10 @@ function levelPage(name) {
   app.innerHTML = `
     <article class="panel center">
       <h1 class="gd">${pos ? `#${pos} – ` : ""}${nameHtml(name)}</h1>
+      ${faceImg(pos)}
       ${l.impossible ? `<p class="warn">Impossible due to updates</p>` : ""}
       <p>by <b>${l.creators.map(esc).join(", ")}</b> · published by <b>${esc(l.publisher)}</b> · verified by <b>${esc(l.verifier ?? (l.outsideVerified ? "someone outside the group (name TBA)" : "TBA"))}</b></p>
-      ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(name)} verification" allowfullscreen></iframe>` : `<div class="novideo">${DEMON}<p class="muted">No verification video yet</p></div>`}
+      ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(name)} verification" allowfullscreen></iframe>` : `<p class="muted">No verification video yet</p>`}
       <div class="facts">${facts.map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span></div>`).join("")}</div>
     </article>
     <section class="panel center">
@@ -162,7 +161,10 @@ function timeMachinePage() {
     </div>
     <div id="then"></div>`;
   const input = document.getElementById("date");
-  const render = () => document.getElementById("then").innerHTML = cards(listAt(CHANGELOG, input.value || today()).map((n, i) => [n, i + 1]));
+  const render = () => {
+    const then = listAt(CHANGELOG, input.value || today());
+    document.getElementById("then").innerHTML = cards(then.map((n, i) => [n, i + 1]), then.length);
+  };
   input.oninput = render;
   render();
 }

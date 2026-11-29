@@ -26,6 +26,21 @@ function points(pos, progress, req) {
   return round2(fullPoints(pos) * 5 ** ((progress - req) / (100 - req)) / 10);
 }
 
+// Difficulty faces, hardest first: [file in faces/, name]. The list is split evenly
+// between them by position; any leftover levels go to the hardest tiers.
+const FACES = [
+  ["demon-extreme", "Extreme Demon"], ["demon-hard", "Hard Demon"], ["demon-easy", "Easy Demon"],
+  ["insane", "Insane"], ["harder", "Harder"], ["hard", "Hard"], ["normal", "Normal"], ["easy", "Easy"],
+];
+const UNRANKED_FACE = ["unrated", "N/A"];
+
+function faceFor(pos, total) {
+  if (!pos) return UNRANKED_FACE;
+  let end = 0;
+  return FACES.find((_, i) => pos <= (end += Math.floor(total / FACES.length) + (i < total % FACES.length ? 1 : 0)))
+    ?? FACES.at(-1);
+}
+
 // Replay history up to and including `date` (YYYY-MM-DD). No date = today's list.
 function listAt(changelog, date = "9999-12-31") {
   const list = [];
@@ -116,5 +131,5 @@ function checkSubmission(sub, list, levels, records) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { zone, minProgress, points, listAt, positionHistory, levelRecords, playerStats, checkSubmission };
+  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, levelRecords, playerStats, checkSubmission };
 }
