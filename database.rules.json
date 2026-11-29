@@ -3,7 +3,7 @@
     "records": {
       ".read": true,
       "$id": {
-        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === 'kingpenguin108@demonlist.example.com'))",
+        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === 'kingpenguin108@demonlist.example.com') || (data.exists() && !newData.exists() && (auth.token.email === data.child('player').val().toLowerCase() + '@demonlist.example.com' || auth.token.email === data.child('by').val().toLowerCase() + '@demonlist.example.com')))",
         ".validate": "newData.hasChildren(['player', 'level', 'progress', 'by', 'at'])",
         "player": {
           ".validate": "newData.isString() && newData.val().length <= 30"

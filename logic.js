@@ -83,12 +83,17 @@ function attachVerificationVideos(levels, records) {
   }
 }
 
+// Who may take a submitted record down: the admin, its record holder, or whoever sent it.
+// Hand-added records have no id. database.rules.json enforces the same thing.
+const canRemove = (r, who, admin, ownAllowed = true) =>
+  !!(r.id && who && (who === admin || (ownAllowed && (r.player === who || r.by === who))));
+
 // All records for a level, verification included, one per player (best), highest first.
 function levelRecords(name, levels, records) {
   const best = new Map();
   const { verifier, video, verifierAttempts, videoRecord } = levels[name];
   const all = [
-    ...(verifier ? [{ player: verifier, level: name, progress: 100, video, verification: true, ...(videoRecord && { id: videoRecord }), ...(verifierAttempts && { attempts: verifierAttempts }) }] : []),
+    ...(verifier ? [{ player: verifier, level: name, progress: 100, video, verification: true, ...(videoRecord && { id: videoRecord, by: verifier }), ...(verifierAttempts && { attempts: verifierAttempts }) }] : []),
     ...records.filter(r => r.level === name),
   ];
   for (const r of all) {
@@ -108,7 +113,8 @@ function cleanRecords(data, levels) {
       && Number.isInteger(r.progress) && r.progress >= 1 && r.progress <= 100)
     .map(([id, r]) => ({ id, player: r.player, level: r.level, progress: r.progress,
       ...(validAttempts(r.attempts) && { attempts: r.attempts }),
-      ...(r.video && validVideo(r.video) && { video: r.video, by: r.by }),
+      ...(r.video && validVideo(r.video) && { video: r.video }),
+      ...(typeof r.by === "string" && { by: r.by }),
       ...(validEnjoyment(r.enjoyment) && { enjoyment: r.enjoyment, at: Number(r.at) || 0 }) }));
 }
 
@@ -282,6 +288,6 @@ function checkSubmission(sub, list, levels, records) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, attachVerificationVideos, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
+  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, attachVerificationVideos, canRemove, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
     REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, checkVerification, checkPlacement };
 }

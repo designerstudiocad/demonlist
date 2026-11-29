@@ -151,12 +151,19 @@ for (const bad of [{ by: "x" }, { player: "x" }, { progress: 99 }, { video: unde
 L.attachVerificationVideos(vl, [row]);
 assert.strictEqual(vl.A.video, row.video);
 assert.deepStrictEqual(L.levelRecords("A", vl, [row]).map(r => [r.player, r.id, r.video, !!r.verification]), [["v", "r1", row.video, true]]);
+assert.ok(L.canRemove(L.levelRecords("A", vl, [row])[0], "v", "boss")); // verifier can take their own video down
 L.attachVerificationVideos(vl, []); // removed again
 assert.deepStrictEqual([vl.A.video, "videoRecord" in vl.A], ["", false]);
 const fixed = { A: { ...vl.A, video: "https://youtu.be/original" } };
 L.attachVerificationVideos(fixed, [row]);
 assert.strictEqual(fixed.A.video, "https://youtu.be/original");
 assert.strictEqual(L.cleanRecords({ a: { ...rows.ok, video: row.video, by: "p" } }, levels)[0].by, "p");
+
+const mine = { id: "r", player: "holder", by: "sender" };
+assert.deepStrictEqual(["holder", "sender", "boss", "other", null].map(who => L.canRemove(mine, who, "boss")), [true, true, true, false, false]);
+assert.deepStrictEqual(["holder", "sender", "boss"].map(who => L.canRemove(mine, who, "boss", false)), [false, false, true]);
+assert.ok(!L.canRemove({ player: "holder" }, "boss", "boss")); // hand-added: no id
+assert.strictEqual(L.cleanRecords({ a: { ...rows.ok, by: "z" } }, levels)[0].by, "z");
 
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();
