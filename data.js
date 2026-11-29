@@ -96,7 +96,7 @@ const LEVELS = {
   "EEEEEK spooder": level("Beastness09"),
   "Moi Challenge 1": level("Beastness09"),
   "Destructo Challer": level("Beastness09"),
-  "waver gamer": level("Beastness09"),
+  "waver gamer": level("Beastness09", { id: "85876233" }),
 
   // N/A: not ranked, no points
   "Luck": level("IGotSkillz", { unranked: "luck based" }),
