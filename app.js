@@ -49,6 +49,8 @@ function listPage(tab = "main") {
           <li><b>Extended List</b> (#${MAIN_END + 1}–${EXTENDED_END}): only 100% counts.</li>
           <li><b>Legacy List</b> (#${EXTENDED_END + 1}+): no new records, no points.</li>
           <li>No hacks, noclip or other cheats.</li>
+          <li>Sign in to submit. Records show up right away.</li>
+          <li>Made a mistake? Contact ${esc(ADMIN)}.</li>
           <li>Until a level's list percent is set (TBA), only 100% counts.</li>
           <li><span class="outside">Blue name</span>: verified by someone outside the group.</li>
           <li><b>*</b> Impossible due to updates.</li>
@@ -84,12 +86,25 @@ function levelPage(name) {
     <section class="panel center">
       <h2 class="gd">Records</h2>
       <p class="muted">${!pos ? (l.unranked ? `Unranked: ${esc(l.unranked)}` : "This level is not on the list.") : l.impossible ? "No new records: impossible due to updates." : minProgress(pos, l.requirement) === null ? "No new records are accepted." : `${minProgress(pos, l.requirement)}% or better to qualify`}</p>
-      <table><tr><th>Record holder</th><th>Progress</th><th>Points</th></tr>
-      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td><td>${pos ? points(pos, r.progress, l.requirement) : 0}</td></tr>`).join("")}
+      <table><tr><th>Record holder</th><th>Progress</th><th>Points</th>${player === ADMIN ? "<th>Fix</th>" : ""}</tr>
+      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td><td>${pos ? points(pos, r.progress, l.requirement) : 0}</td>${player !== ADMIN ? "" : `<td>${r.id ? `<button class="remove" data-id="${esc(r.id)}" data-who="${esc(r.player)}">Remove</button>` : "-"}</td>`}</tr>`).join("")}
       </table>
       ${records.length ? "" : `<p class="muted">No records yet.</p>`}
     </section>
     ${historySection(name)}`;
+  app.querySelectorAll(".remove").forEach(b => b.onclick = async () => {
+    if (!confirm(`Remove ${b.dataset.who}'s record on ${name}? This can't be undone.`)) return;
+    b.disabled = true;
+    try {
+      await deleteRecord(b.dataset.id);
+      await loadRecords();
+      route();
+    } catch (e) {
+      alert(e.message);
+      account();
+      route();
+    }
+  });
 }
 
 function historySection(name) {
@@ -172,47 +187,63 @@ function timeMachinePage() {
 const levelOptions = filter => LIST.map((n, i) => [n, i + 1]).filter(([, p]) => filter(p))
   .map(([n, p]) => `<option value="${esc(n)}">#${p} – ${esc(n)}</option>`).join("");
 
-// ponytail: no server, so the form checks the record and builds a message to send to
-// the list owner, who adds it to data.js. A Discord webhook or form service could
-// send it automatically (a webhook URL in public JS can be spammed).
+// Records go straight into the database: no review step, the group trusts each other.
 function submitPage() {
+  const blocked = !DATABASE_URL ? "Record submitting isn't switched on yet."
+    : !player ? `<a href="#/signin">Sign in</a> as your player to submit a record.` : "";
+  if (blocked) {
+    app.innerHTML = `<h1 class="gd">Submit a Record</h1><p class="panel narrow center">${blocked}</p>`;
+    return;
+  }
   app.innerHTML = `
     <h1 class="gd">Submit a Record</h1>
     <form class="panel narrow" id="form" novalidate>
       <label>Level<select name="level">${levelOptions(p => zone(p) !== "legacy" && !LEVELS[LIST[p - 1]].impossible)}</select></label>
       <p class="muted" id="need"></p>
-      <label>Record holder<input name="player" maxlength="30" value="${esc(player ?? "")}"></label>
+      <label>Record holder<select name="player">${MEMBERS.map(m => `<option ${m === player ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>
       <label>Progress (%)<input name="progress" type="number" min="1" max="100" value="100"></label>
-      <label>Notes (optional)<textarea name="notes" maxlength="500" rows="2"></textarea></label>
-      <button class="btn">Create submission</button>
+      <button class="btn" id="send">Submit Record</button>
       <p id="error" role="alert"></p>
-      <div id="result" hidden>
-        <p>Looks good! <b>Copy this and send it to the list mods.</b> It isn't sent automatically.</p>
-        <textarea id="message" rows="6" readonly aria-label="Submission message"></textarea>
-        <button type="button" class="btn" id="copy">Copy</button>
-      </div>
-    </form>`;
-  const form = document.getElementById("form"), result = document.getElementById("result"),
-    error = document.getElementById("error"), copy = document.getElementById("copy"),
-    message = document.getElementById("message");
+    </form>
+    <dialog class="panel popup" id="popup" aria-labelledby="popup-title">
+      <h2 class="gd big" id="popup-title">Good job!</h2>
+      <p id="gained"></p>
+      <p class="muted"><small>If you think you made a mistake with this submission, contact ${esc(ADMIN)} to get it fixed.</small></p>
+      <form method="dialog"><a class="btn" id="view">View level</a> <button class="btn">Close</button></form>
+    </dialog>`;
+  const $ = id => document.getElementById(id);
+  const form = $("form"), error = $("error"), send = $("send"), popup = $("popup");
   const need = () => {
     const name = form.elements.level.value;
-    document.getElementById("need").textContent = name
+    $("need").textContent = name
       ? `Needs ${minProgress(LIST.indexOf(name) + 1, LEVELS[name].requirement)}% or better.` : "";
   };
-  form.oninput = () => { result.hidden = true; error.textContent = ""; copy.textContent = "Copy"; need(); };
-  form.onsubmit = e => {
+  form.oninput = () => { error.textContent = ""; need(); };
+  form.onsubmit = async e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(form));
-    const sub = { level: f.level || "", player: f.player.trim(), progress: Number(f.progress) };
-    error.textContent = checkSubmission(sub, LIST, LEVELS, RECORDS);
-    result.hidden = !!error.textContent;
-    message.value = `NEW RECORD SUBMISSION\nLevel: ${sub.level}\nPlayer: ${sub.player}\nProgress: ${sub.progress}%` + (f.notes.trim() ? `\nNotes: ${f.notes.trim()}` : "");
-  };
-  copy.onclick = () => {
-    // clipboard API can be missing or refused; then select the text for a manual copy
-    const fail = () => { message.select(); copy.textContent = "Press Ctrl/Cmd+C"; };
-    navigator.clipboard ? navigator.clipboard.writeText(message.value).then(() => copy.textContent = "Copied!", fail) : fail();
+    const sub = { level: f.level || "", player: f.player, progress: Number(f.progress) };
+    send.disabled = true; // no double submits
+    error.textContent = "";
+    try {
+      await loadRecords(); // someone else may have just submitted
+      const problem = checkSubmission(sub, LIST, LEVELS, RECORDS);
+      if (problem) throw new Error(problem);
+      const gained = pointsGained(sub, LIST, LEVELS, RECORDS);
+      await saveRecord(sub);
+      // saved: show it even if the re-read fails
+      await loadRecords().catch(() => RECORDS.push(sub));
+      if (!form.isConnected) return;
+      $("gained").textContent = `${sub.player === player ? "You" : sub.player} gained ${gained} list points!`;
+      $("view").href = `#/level/${encodeURIComponent(sub.level)}`;
+      popup.showModal();
+    } catch (err) {
+      // fetch itself throws a TypeError when offline
+      error.textContent = err instanceof TypeError ? "Couldn't connect. Check your internet and try again." : err.message;
+      account();
+    } finally {
+      send.disabled = false;
+    }
   };
   need();
 }
@@ -314,6 +345,19 @@ function notFound() {
   app.innerHTML = `<p class="panel center">Nothing here. <a href="#/">Back to the list</a></p>`;
 }
 
+// Pick up records other people submitted. Forms are left alone so typing isn't wiped.
+async function refreshRecords() {
+  if (!DATABASE_URL) return;
+  const offline = document.getElementById("offline");
+  try {
+    const changed = await loadRecords();
+    offline.hidden = true;
+    if (changed && !/^#\/(submit|signin|calculator|timemachine)/.test(location.hash)) route();
+  } catch {
+    offline.hidden = false;
+  }
+}
+
 function route() {
   const [page = "", arg = ""] = location.hash.slice(2).split("/");
   const pages = {
@@ -324,11 +368,11 @@ function route() {
   (Object.hasOwn(pages, page) ? pages[page] : notFound)();
   const current = page === "list" || page === "level" ? "#/" : `#/${page}`;
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === current));
-  scrollTo(0, 0);
 }
 
-addEventListener("hashchange", route);
+addEventListener("hashchange", () => { route(); scrollTo(0, 0); refreshRecords(); });
 // First visit: ask who you are. Skipped once signed in or after "just browsing".
 if (FIREBASE_API_KEY && !player && !store.get("browsing") && !location.hash) history.replaceState(null, "", "#/signin");
 account();
 route();
+refreshRecords();

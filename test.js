@@ -59,6 +59,16 @@ assert.ok(L.checkSubmission(sub, ["A"], tba, []));
 assert.ok(L.checkSubmission(sub, ["A"], { A: { ...levels.A, impossible: true } }, []));
 assert.strictEqual(L.playerStats(["A"], tba, [], ["idle"]).find(s => s.name === "idle").score, 0);
 
+const rows = {
+  ok: { player: "p", level: "A", progress: 80 }, badLevel: { player: "p", level: "constructor", progress: 80 },
+  badProgress: { player: "p", level: "A", progress: "100" }, over: { player: "p", level: "A", progress: 101 },
+  noName: { player: " ", level: "A", progress: 80 }, empty: null,
+};
+assert.deepStrictEqual(L.cleanRecords(rows, levels), [{ id: "ok", player: "p", level: "A", progress: 80 }]);
+const run = { level: "A", player: "n", progress: 100 };
+assert.strictEqual(L.pointsGained(run, ["A"], levels, []), 250);
+assert.strictEqual(L.pointsGained(run, ["A"], levels, [{ player: "n", level: "A", progress: 50 }]), 225);
+
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, MEMBERS, LAST_ADDED };")();
 data.CHANGELOG.forEach((c, i) => {

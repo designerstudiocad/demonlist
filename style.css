@@ -101,6 +101,12 @@ input, select, textarea { display: block; width: 100%; margin-top: 4px; padding:
 .up { color: #7dff3a; font-weight: 900; }
 .down { color: #ff8a8a; font-weight: 900; }
 
+.popup { margin: auto; width: min(420px, 100% - 32px); color: #fff; text-align: center; background: #0b1c45; }
+.popup::backdrop { background: #000b; }
+.popup .big { margin: 0; }
+#offline { margin: 12px 16px 0; }
+.remove { font: inherit; font-size: .85rem; color: #fff; background: #a3202c; border: 2px solid #000; border-radius: 6px; cursor: pointer; }
+
 /* list zones in the stats viewer */
 a.main { font-weight: 900; }
 a.legacy { opacity: .65; }

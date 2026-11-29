@@ -2,8 +2,7 @@
 // Firebase stores and checks the passwords; claiming a player = creating its account,
 // so each player can only be claimed once, from any device.
 // Forgot password: delete that user in the Firebase console and they can claim again.
-// ponytail: sign-in only says who you are in this browser; it protects no data. If
-// signed-in players ever get to change the list, keep the ID token and check it on a server.
+// The saved refresh token proves who is writing to the database; database.rules.json checks it.
 
 const AUTH_ERRORS = {
   EMAIL_EXISTS: "That player is already claimed. Use Sign in. If it wasn't you, tell the list owner.",
@@ -21,8 +20,30 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
-let player = MEMBERS.includes(store.get("player")) ? store.get("player") : null;
-const setPlayer = name => { player = name; store.set("player", name); };
+let player = store.get("token") && MEMBERS.includes(store.get("player")) ? store.get("player") : null;
+let refreshToken = store.get("token");
+function setPlayer(name, token = null) {
+  player = name;
+  refreshToken = token;
+  store.set("player", name);
+  store.set("token", token);
+}
+
+// A fresh one-hour ID token for a database write. Throws with a message to show.
+async function idToken() {
+  const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(FIREBASE_API_KEY)}`, {
+    method: "POST",
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken }),
+  });
+  if (res.status === 400) { // account removed or password changed
+    setPlayer(null);
+    throw new Error("Your sign-in expired. Sign in again.");
+  }
+  if (!res.ok) throw new Error("Couldn't check your sign-in. Try again.");
+  const data = await res.json();
+  setPlayer(player, data.refresh_token);
+  return data.id_token;
+}
 
 // claim = true creates the password; false signs in. Returns "" or an error message.
 async function authenticate(name, password, claim) {
@@ -33,7 +54,7 @@ async function authenticate(name, password, claim) {
       // not a real address (example.com is reserved): Firebase just needs a unique one per player
       body: JSON.stringify({ email: `${name.toLowerCase()}@demonlist.example.com`, password, returnSecureToken: true }),
     });
-    if (res.ok) { setPlayer(name); return ""; }
+    if (res.ok) { setPlayer(name, (await res.json()).refreshToken); return ""; }
     const code = (await res.json()).error?.message?.split(" ")[0];
     return AUTH_ERRORS[code] || `Sign-in failed (${code || res.status}).`;
   } catch {

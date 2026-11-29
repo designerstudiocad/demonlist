@@ -6,6 +6,14 @@
 // public). While this is "", the site has no sign-in.
 const FIREBASE_API_KEY = "AIzaSyAh9PvfFrlxrdpolgq305xGSGPgBoWE_kM";
 
+// Realtime Database address from the Firebase console (no slash at the end).
+// Submitted records are saved there. Its rules are in database.rules.json.
+const DATABASE_URL = "https://demonlist-52361-default-rtdb.firebaseio.com";
+
+// Gets the "contact ... to fix a mistake" mention and can remove submitted records.
+// Changing this also means changing database.rules.json.
+const ADMIN = "KingPenguin108";
+
 // The four members. They show in the Stats Viewer even with 0 points.
 const MEMBERS = ["Beastness09", "IGotSkillz", "KingPenguin108", "Xriv2o"];
 
@@ -182,6 +190,7 @@ const CHANGELOG = [
   ...START.map((name, i) => ({ date: START_DATE, level: name, to: i + 1 })),
 ];
 
-// Accepted records, e.g. { player: "Xriv2o", level: "Cove", progress: 100 },
+// Records submitted on the site are saved in the database, not here. This is only for
+// records you want to add by hand, e.g. { player: "Xriv2o", level: "Cove", progress: 100 },
 // A level's verifier is counted as 100% automatically.
 const RECORDS = [];

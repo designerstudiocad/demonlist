@@ -85,6 +85,21 @@ function levelRecords(name, levels, records) {
   return [...best.values()].sort((a, b) => b.progress - a.progress);
 }
 
+// Database rows -> records. Anything malformed or for an unknown level is dropped.
+function cleanRecords(data, levels) {
+  return Object.entries(data)
+    .filter(([, r]) => r && typeof r.player === "string" && r.player.trim() && Object.hasOwn(levels, r.level)
+      && Number.isInteger(r.progress) && r.progress >= 1 && r.progress <= 100)
+    .map(([id, r]) => ({ id, player: r.player, level: r.level, progress: r.progress }));
+}
+
+// How many list points an accepted submission adds to its holder's score.
+function pointsGained(sub, list, levels, records) {
+  const pos = list.indexOf(sub.level) + 1, req = levels[sub.level].requirement;
+  const old = levelRecords(sub.level, levels, records).find(r => r.player.toLowerCase() === sub.player.toLowerCase());
+  return round2(points(pos, sub.progress, req) - (old ? points(pos, old.progress, req) : 0));
+}
+
 // Stats viewer: one entry per person, ranked by score.
 function playerStats(list, levels, records, members = []) {
   const players = new Map();
@@ -131,5 +146,5 @@ function checkSubmission(sub, list, levels, records) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, levelRecords, playerStats, checkSubmission };
+  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, cleanRecords, pointsGained, levelRecords, playerStats, checkSubmission };
 }
