@@ -139,6 +139,23 @@ assert.ok(!("listPercent" in L.cleanVerifications({ x: { ...ver, listPercent: 10
 assert.strictEqual(L.checkVerification({ ...good, listPercent: 54 }, ["A"], [], 4), "");
 for (const listPercent of [0, 101, 5.5, NaN, undefined]) assert.ok(L.checkVerification({ ...good, listPercent }, ["A"], [], 4), String(listPercent));
 
+// verifier adds a video later: only their own signed-in 100% with a link counts
+const vl = { A: { creators: ["x"], publisher: "x", verifier: "v", requirement: null, video: "" } };
+const row = { id: "r1", player: "v", by: "v", level: "A", progress: 100, video: "https://youtu.be/x" };
+for (const bad of [{ by: "x" }, { player: "x" }, { progress: 99 }, { video: undefined }, { level: "B" }]) {
+  L.attachVerificationVideos(vl, [{ ...row, ...bad }]);
+  assert.strictEqual(vl.A.video, "", JSON.stringify(bad));
+}
+L.attachVerificationVideos(vl, [row]);
+assert.strictEqual(vl.A.video, row.video);
+assert.deepStrictEqual(L.levelRecords("A", vl, [row]).map(r => [r.player, r.id, r.video, !!r.verification]), [["v", "r1", row.video, true]]);
+L.attachVerificationVideos(vl, []); // removed again
+assert.deepStrictEqual([vl.A.video, "videoRecord" in vl.A], ["", false]);
+const fixed = { A: { ...vl.A, video: "https://youtu.be/original" } };
+L.attachVerificationVideos(fixed, [row]);
+assert.strictEqual(fixed.A.video, "https://youtu.be/original");
+assert.strictEqual(L.cleanRecords({ a: { ...rows.ok, video: row.video, by: "p" } }, levels)[0].by, "p");
+
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();
 data.CHANGELOG.forEach((c, i) => {

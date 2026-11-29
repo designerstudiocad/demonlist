@@ -107,10 +107,48 @@ function ratingDialog(name) {
   dialog.showModal();
 }
 
+function videoDialog(name) {
+  const dialog = document.getElementById("video-dialog");
+  dialog.innerHTML = `<h2 class="gd">Verification video</h2>
+    <p>Add your verification video for <b>${esc(name)}</b>.</p>
+    <form id="video-form" novalidate>
+      <label>YouTube link<input name="video" type="url" maxlength="300" placeholder="https://youtu.be/…"></label>
+      <button class="btn">Submit video</button>
+      <button type="button" class="btn" id="video-cancel">Cancel</button>
+      <p id="video-error" role="alert" class="warn"></p>
+    </form>
+    <p class="muted"><small>Wrong link? Contact ${esc(ADMIN)} to get it fixed.</small></p>`;
+  const form = document.getElementById("video-form"), error = document.getElementById("video-error"), save = form.querySelector("button");
+  document.getElementById("video-cancel").onclick = () => dialog.close();
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const video = form.elements.video.value.trim();
+    error.textContent = /^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(video) && ytId(video) ? "" : "Paste a YouTube video link, like https://youtu.be/…";
+    if (error.textContent) return;
+    save.disabled = true;
+    try {
+      await loadRecords();
+      if (player !== LEVELS[name]?.verifier) throw new Error("Only this level's verifier can add its video.");
+      if (LEVELS[name].video) throw new Error("This level already has a verification video.");
+      await saveRecord({ player, level: name, progress: 100, video });
+      // saved: show it even if the re-read fails
+      await loadRecords().catch(() => Object.assign(LEVELS[name], { video }));
+      if (dialog.isConnected) route();
+    } catch (err) {
+      error.textContent = err instanceof TypeError ? "Couldn't connect. Check your internet and try again." : err.message;
+      save.disabled = false;
+      account();
+    }
+  };
+  dialog.showModal();
+}
+
 function levelPage(name) {
   if (!Object.hasOwn(LEVELS, name)) return notFound();
   const l = LEVELS[name], pos = LIST.indexOf(name) + 1, id = ytId(l.video);
   const records = levelRecords(name, LEVELS, RECORDS);
+  // only the signed-in verifier (not the publisher) of a listed level that has no video yet
+  const canAddVideo = !!(DATABASE_URL && RECORD_VIDEO_ENABLED && pos && player && player === l.verifier && !l.video);
   const fun = enjoymentFor(name, ratingEntries());
   const facts = [["Level ID", l.id ?? "TBA"], ["Enjoyment", fun.count ? `${fun.average}/100 (${fun.count} rating${fun.count === 1 ? "" : "s"})` : "No ratings yet"]];
   if (pos) {
@@ -120,7 +158,8 @@ function levelPage(name) {
   app.innerHTML = `
     <article class="panel center">
       <h1 class="gd">${pos ? `#${pos} – ` : ""}${nameHtml(name)}</h1>
-      ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(name)} verification" allowfullscreen></iframe>` : faceImg(pos)}
+      ${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(name)} verification" allowfullscreen></iframe>`
+        : canAddVideo ? `<div class="face-row">${faceImg(pos)}<button type="button" class="btn" id="video-open">Submit verification video</button></div>` : faceImg(pos)}
       ${l.impossible ? `<p class="warn">Impossible due to updates</p>` : ""}
       <p>by <b>${l.creators.map(esc).join(", ")}</b> · published by <b>${esc(l.publisher)}</b> · verified by <b>${esc(l.verifier ?? "TBA")}</b></p>
       ${id ? "" : l.video ? `<p><a href="${esc(l.video)}" target="_blank" rel="noopener">Verification video</a></p>` : `<p class="muted">No verification video yet</p>`}
@@ -130,12 +169,15 @@ function levelPage(name) {
       <h2 class="gd">Records</h2>
       <p class="muted">${!pos ? (l.unranked ? `Unranked: ${esc(l.unranked)}` : "This level is not on the list.") : l.impossible ? "No new records: impossible due to updates." : minProgress(pos, l.requirement) === null ? "No new records are accepted." : `${minProgress(pos, l.requirement)}% or better to qualify`}</p>
       <table><tr><th>Record holder</th><th>Progress</th>${RECORD_VIDEO_ENABLED ? "<th>Video</th>" : ""}${ATTEMPTS_ENABLED ? "<th>Attempts</th>" : ""}${player === ADMIN ? "<th>Fix</th>" : ""}</tr>
-      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td>${RECORD_VIDEO_ENABLED ? `<td>${videoLink(r.video)}</td>` : ""}${ATTEMPTS_ENABLED ? `<td>${r.attempts ? Number(r.attempts).toLocaleString("en-US") : "-"}</td>` : ""}${player !== ADMIN ? "" : `<td>${r.id ? `<button class="remove" data-id="${esc(r.id)}" data-who="${esc(r.player)}">Remove</button>` : "-"}</td>`}</tr>`).join("")}
+      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td>${RECORD_VIDEO_ENABLED ? `<td>${videoLink(r.video)}</td>` : ""}${ATTEMPTS_ENABLED ? `<td>${r.attempts ? Number(r.attempts).toLocaleString("en-US") : "-"}</td>` : ""}${player !== ADMIN ? "" : `<td>${r.id ? `<button class="remove" data-id="${esc(r.id)}" data-who="${esc(r.player)}" data-what="${r.verification ? "verification video" : "record"}">${r.verification ? "Remove video" : "Remove"}</button>` : "-"}</td>`}</tr>`).join("")}
       </table>
       ${records.length ? "" : `<p class="muted">No records yet.</p>`}
     </section>
     ${historySection(name)}
-    <dialog class="panel popup" id="rate"></dialog>`;
+    <dialog class="panel popup" id="rate"></dialog>
+    <dialog class="panel popup" id="video-dialog"></dialog>`;
+  const videoOpen = document.getElementById("video-open");
+  if (videoOpen) videoOpen.onclick = () => videoDialog(name);
   const rateOpen = document.getElementById("rate-open");
   if (rateOpen) rateOpen.onclick = async () => {
     rateOpen.disabled = true;
@@ -150,7 +192,7 @@ function levelPage(name) {
     navigator.clipboard ? navigator.clipboard.writeText(l.id).then(() => copyId.textContent = "Copied!", fail) : fail();
   };
   app.querySelectorAll(".remove").forEach(b => b.onclick = async () => {
-    if (!confirm(`Remove ${b.dataset.who}'s record on ${name}? This can't be undone.`)) return;
+    if (!confirm(`Remove ${b.dataset.who}'s ${b.dataset.what} on ${name}? This can't be undone.`)) return;
     b.disabled = true;
     try {
       await deleteRecord(b.dataset.id);

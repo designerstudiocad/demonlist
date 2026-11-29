@@ -35,6 +35,7 @@ function applyData() {
   VOTES = cleanVotes(votes);
   rebuildList(); // first: records can only attach to levels that exist
   RECORDS.splice(0, RECORDS.length, ...HAND_RECORDS, ...cleanRecords(records, LEVELS));
+  attachVerificationVideos(LEVELS, RECORDS);
   ONLINE_RATINGS = cleanRatings(ratings, LEVELS);
 }
 

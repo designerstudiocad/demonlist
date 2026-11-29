@@ -67,12 +67,28 @@ function positionHistory(changelog, name) {
   return history;
 }
 
+// A verifier can add the video to their own level afterwards. It is stored as a record:
+// their own 100% with a link. `by` is who was signed in (the database rules check it),
+// so nobody else can set it. A video already on the level wins. Safe to run again.
+function attachVerificationVideos(levels, records) {
+  for (const [name, level] of Object.entries(levels)) {
+    if (level.videoRecord) {
+      level.video = "";
+      delete level.videoRecord;
+    }
+    if (level.video) continue;
+    const own = records.find(r => r.level === name && r.id && r.video && r.progress === 100
+      && r.player === level.verifier && r.by === level.verifier);
+    if (own) Object.assign(level, { video: own.video, videoRecord: own.id });
+  }
+}
+
 // All records for a level, verification included, one per player (best), highest first.
 function levelRecords(name, levels, records) {
   const best = new Map();
-  const { verifier, video, verifierAttempts } = levels[name];
+  const { verifier, video, verifierAttempts, videoRecord } = levels[name];
   const all = [
-    ...(verifier ? [{ player: verifier, level: name, progress: 100, video, verification: true, ...(verifierAttempts && { attempts: verifierAttempts }) }] : []),
+    ...(verifier ? [{ player: verifier, level: name, progress: 100, video, verification: true, ...(videoRecord && { id: videoRecord }), ...(verifierAttempts && { attempts: verifierAttempts }) }] : []),
     ...records.filter(r => r.level === name),
   ];
   for (const r of all) {
@@ -92,7 +108,7 @@ function cleanRecords(data, levels) {
       && Number.isInteger(r.progress) && r.progress >= 1 && r.progress <= 100)
     .map(([id, r]) => ({ id, player: r.player, level: r.level, progress: r.progress,
       ...(validAttempts(r.attempts) && { attempts: r.attempts }),
-      ...(r.video && validVideo(r.video) && { video: r.video }),
+      ...(r.video && validVideo(r.video) && { video: r.video, by: r.by }),
       ...(validEnjoyment(r.enjoyment) && { enjoyment: r.enjoyment, at: Number(r.at) || 0 }) }));
 }
 
@@ -267,6 +283,6 @@ function checkSubmission(sub, list, levels, records) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
+  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, attachVerificationVideos, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
     REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, checkVerification, checkPlacement };
 }
