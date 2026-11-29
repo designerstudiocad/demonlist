@@ -419,7 +419,7 @@ function pendingPage() {
   if (!VERIFICATIONS_ENABLED) return blockedPage("Pending List Changes", NOT_ON);
   app.innerHTML = `
     <h1 class="gd">Pending List Changes</h1>
-    <p class="panel narrow center muted">After 72 hours a level is placed automatically: ⅔ the verifier's suggestion and ⅓ the average of everyone else's, rounded. With no other suggestions, the verifier's number is used. If more than one level is waiting, each is placed when its own time ends.</p>
+    <p class="panel narrow center muted">After 72 hours a level is placed automatically. Go try these levels out and suggest where you think they should go!</p>
     ${PENDING.length ? PENDING.map(pendingCard).join("") : `<p class="panel narrow center">Nothing is waiting for placement.</p>`}`;
   app.querySelectorAll("[data-copy]").forEach(b => copyButton(b, b.dataset.copy));
   const run = async (button, error, action) => {
