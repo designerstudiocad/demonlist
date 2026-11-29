@@ -16,7 +16,7 @@ const ATTEMPTS_ENABLED = true;
 
 // Optional enjoyment rating (/100) on submissions. Same rule as above: publish
 // database.rules.json first, then set this to true.
-const ENJOYMENT_ENABLED = false;
+const ENJOYMENT_ENABLED = true;
 
 // Gets the "contact ... to fix a mistake" mention and can remove submitted records.
 // Changing this also means changing database.rules.json.
