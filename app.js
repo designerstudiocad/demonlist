@@ -457,13 +457,15 @@ function pendingCard(v) {
   const id = ytId(v.video);
   const facts = [["Level ID", v.levelId], ["Enjoyment", `${v.enjoyment}/100`], ["Attempts", v.attempts ? v.attempts.toLocaleString("en-US") : "-"], [`${v.player}'s suggestion`, `#${v.placement}`]];
   if (v.listPercent) facts.push([`List percent 🔒 set by ${v.player}`, `${v.listPercent}%`]);
+  const voted = !!(player && mine);
   const voting = !player ? `<p><a href="#/signin">Sign in</a> to suggest a placement.</p>`
     : player === v.player ? `<p class="muted">You verified this level, so you already made your suggestion when you submitted it.</p>`
+    : voted && !editing.has(v.id) ? `<p>✓ You suggested <b>#${mine}</b></p>${editButton(v.id, "Edit your suggestion")}`
     : `<form class="vote" data-id="${esc(v.id)}" novalidate>
         <label>${mine ? `Your suggestion is #${mine}. Change it` : "Suggest a placement"}<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1" value="${mine ?? ""}"></label>
         <button class="btn">${mine ? "Update suggestion" : "Suggest placement"}</button>
         <p role="alert" class="warn"></p>
-      </form>`;
+      </form>${voted ? editButton(v.id, "Edit your suggestion") : ""}`;
   return `<article class="panel center">
     <h2 class="gd">${esc(v.name)}</h2>
     <p>verified by <b>${esc(v.player)}</b> · sent ${esc(new Date(v.at).toLocaleString())}</p>
@@ -476,6 +478,20 @@ function pendingCard(v) {
     ${voting}
     ${player === v.player && removalOn() ? `<button type="button" class="remove" data-remove="${esc(v.id)}" data-name="${esc(v.name)}">Remove submission</button>` : ""}
   </article>`;
+}
+
+// Once you've voted, the choices are tucked away behind a small "edit" button.
+const editing = new Set(); // ids of the cards currently opened for editing
+const editButton = (id, label) => `<button type="button" class="edit-vote" data-edit="${esc(id)}" aria-expanded="${editing.has(id)}">${editing.has(id) ? "Cancel editing" : label}</button>`;
+function wireEditButtons() {
+  app.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => {
+    const id = b.dataset.edit;
+    editing.has(id) ? editing.delete(id) : editing.add(id);
+    const top = scrollY;
+    route();
+    scrollTo(0, top);
+    app.querySelector(`[data-edit="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  });
 }
 
 // Runs a database write from a button, then redraws the page it was on.
@@ -501,6 +517,7 @@ function pendingPage() {
     <p class="panel narrow center muted">After 72 hours a level is placed automatically. Go try these levels out and suggest where you think they should go!</p>
     ${PENDING.length ? PENDING.map(pendingCard).join("") : `<p class="panel narrow center">Nothing is waiting for placement.</p>`}`;
   app.querySelectorAll("[data-copy]").forEach(b => copyButton(b, b.dataset.copy));
+  wireEditButtons();
   app.querySelectorAll(".vote").forEach(form => form.onsubmit = e => {
     e.preventDefault();
     const out = form.querySelector("[role=alert]"), n = Number(form.elements.placement.value);
@@ -510,6 +527,7 @@ function pendingPage() {
       await loadRecords();
       if (!PENDING.some(p => p.id === form.dataset.id && p.at + REVIEW_MS > Date.now())) throw new Error("Time is up for this level.");
       await saveVote(form.dataset.id, n);
+      editing.delete(form.dataset.id);
     });
   });
   app.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => {
@@ -607,8 +625,16 @@ function changeCard(c) {
   const now = positionOf(c.level), deadline = c.at + CHANGE_MS;
   const { latest, options, rejects } = tallyChange(c, CHANGE_VOTES);
   const mine = latest.get(player);
+  const voted = mine !== undefined, open = !voted || editing.has(c.id);
+  // "suggestion" if you started this change, or the spot you're backing was your own idea
+  const firstToSuggest = CHANGE_VOTES.filter(v => v.change === c.id && v.to === mine).sort((a, b) => a.at - b.at)[0]?.player;
+  const mySuggestion = player === c.player || (mine !== c.to && mine !== REJECT && firstToSuggest === player);
   const names = who => who.length ? who.map(esc).join(", ") : "nobody yet";
-  const voteButton = (to, label) => player ? `<button type="button" class="btn vote-for" data-id="${esc(c.id)}" data-to="${to}" aria-pressed="${mine === to}">${mine === to ? "✓ Your vote" : label}</button>` : "";
+  const voteButton = (to, label) => {
+    if (!player) return "";
+    if (!open) return mine === to ? `<p class="my-vote">✓ Your vote</p>` : "";
+    return `<button type="button" class="btn vote-for" data-id="${esc(c.id)}" data-to="${to}" aria-pressed="${mine === to}">${mine === to ? "✓ Your vote" : label}</button>`;
+  };
   return `<article class="panel center">
     <h2 class="gd"><a href="#/level/${encodeURIComponent(c.level)}">${esc(c.level)}</a></h2>
     <p>currently <b>#${now}</b> · suggested by <b>${esc(c.player)}</b> · ${esc(new Date(c.at).toLocaleString())}</p>
@@ -624,13 +650,14 @@ function changeCard(c) {
       <p>Rejected by: ${names(rejects)}</p>
       ${voteButton(REJECT, "Reject any change")}
     </div>
-    ${player ? `<form class="counter" data-id="${esc(c.id)}" data-level="${esc(c.level)}" novalidate>
+    ${!player ? `<p><a href="#/signin">Sign in</a> to vote.</p>` : !open ? "" : `<form class="counter" data-id="${esc(c.id)}" data-level="${esc(c.level)}" novalidate>
         <label>Suggest a different placement<input name="to" type="number" min="1" max="${LIST.length}" step="1"></label>
         <div class="counter-preview" aria-live="polite"></div>
         <button class="btn" disabled>Suggest this instead</button>
         <p role="alert" class="warn"></p>
-      </form>` : `<p><a href="#/signin">Sign in</a> to vote.</p>`}
-    ${player === c.player ? `<button type="button" class="remove" data-remove="${esc(c.id)}" data-name="${esc(c.level)}">Remove my suggestion</button>` : ""}
+      </form>`}
+    ${player === c.player && open ? `<p><button type="button" class="remove" data-remove="${esc(c.id)}" data-name="${esc(c.level)}">Remove my suggestion</button></p>` : ""}
+    ${voted ? editButton(c.id, mySuggestion ? "Edit your suggestion" : "Edit your vote") : ""}
   </article>`;
 }
 
@@ -645,9 +672,13 @@ function changesPage() {
     await loadRecords();
     if (!OPEN_CHANGES.some(c => c.id === id && c.at + CHANGE_MS > Date.now())) throw new Error("Voting on this one is over.");
     await saveChangeVote(id, to);
+    editing.delete(id);
   });
+  wireEditButtons();
   app.querySelectorAll(".vote-for").forEach(b => b.onclick = () => {
-    if (b.getAttribute("aria-pressed") !== "true") cast(b, alert, b.dataset.id, Number(b.dataset.to));
+    // picking what you already have just closes editing
+    if (b.getAttribute("aria-pressed") === "true") app.querySelector(`[data-edit="${CSS.escape(b.dataset.id)}"]`)?.click();
+    else cast(b, alert, b.dataset.id, Number(b.dataset.to));
   });
   app.querySelectorAll(".counter").forEach(form => {
     const { id, level } = form.dataset, button = form.querySelector("button"),
@@ -779,7 +810,7 @@ function route() {
   updateBadges();
 }
 
-addEventListener("hashchange", () => { route(); scrollTo(0, 0); refreshRecords(); });
+addEventListener("hashchange", () => { editing.clear(); route(); scrollTo(0, 0); refreshRecords(); });
 // First visit: ask who you are. Skipped once signed in or after "just browsing".
 if (FIREBASE_API_KEY && !player && !store.get("browsing") && !location.hash) history.replaceState(null, "", "#/signin");
 account();
