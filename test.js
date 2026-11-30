@@ -210,6 +210,10 @@ assert.deepStrictEqual(L.badge(N("b").additions, N("b").changes), { count: 2, re
 assert.strictEqual(N("s").changes.todo, 0);                                                                  // suggester has acted
 assert.deepStrictEqual(L.badge(N(null).additions, N(null).changes), { count: 2, red: false });               // signed out
 
+const fixes = [{ verification: "v1", from: 60, to: 59, before: 100 }];
+const fixed60 = (item, id = "v1") => L.fixSuggestion({ placement: 60, at: 50, ...item }, id, fixes).placement;
+assert.deepStrictEqual([fixed60({}), fixed60({ at: 100 }), fixed60({ placement: 58 }), fixed60({}, "v2")], [59, 60, 58, 60]);
+
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();
 data.CHANGELOG.forEach((c, i) => {

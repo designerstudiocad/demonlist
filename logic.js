@@ -247,6 +247,12 @@ const badge = (...sections) => {
   return todo ? { count: todo, red: true } : { count: sections.reduce((n, s) => n + s.open, 0), red: false };
 };
 
+// Applies owner-approved SUGGESTION_FIXES (data.js) to a verification or a vote on one.
+const fixSuggestion = (item, verificationId, fixes) => {
+  const fix = fixes.find(f => f.verification === verificationId && f.from === item.placement && item.at < f.before);
+  return fix ? { ...item, placement: fix.to } : item;
+};
+
 // The history including every verification whose 72 hours are up. There is no server:
 // each visitor works this out from the same data, so they all get the same list.
 // ponytail: "is it time yet" uses the visitor's clock; a wrong clock sees it early or late.
@@ -365,5 +371,5 @@ function checkSubmission(sub, list, levels, records) {
 if (typeof module !== "undefined") {
   module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, attachVerificationVideos, canRemove, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
     CHANGE_MS, REJECT, cleanChanges, cleanChangeVotes, tallyChange, decideChange, neighbours, notifications, badge,
-    REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, checkVerification, checkPlacement };
+    fixSuggestion, REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, checkVerification, checkPlacement };
 }

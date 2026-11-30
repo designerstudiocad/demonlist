@@ -35,8 +35,8 @@ function applyData() {
   const [records, ratings, verifications, votes, changes, changeVotes] = rawData;
   CHANGES = cleanChanges(changes);
   CHANGE_VOTES = cleanChangeVotes(changeVotes);
-  VERIFICATIONS = cleanVerifications(verifications);
-  VOTES = cleanVotes(votes);
+  VERIFICATIONS = cleanVerifications(verifications).map(v => fixSuggestion(v, v.id, SUGGESTION_FIXES));
+  VOTES = cleanVotes(votes).map(v => fixSuggestion(v, v.verification, SUGGESTION_FIXES));
   rebuildList(); // first: records can only attach to levels that exist
   RECORDS.splice(0, RECORDS.length, ...HAND_RECORDS, ...cleanRecords(records, LEVELS));
   attachVerificationVideos(LEVELS, RECORDS);

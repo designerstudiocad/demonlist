@@ -640,7 +640,7 @@ function changeCard(c) {
     <p>currently <b>#${now}</b> · suggested by <b>${esc(c.player)}</b> · ${esc(new Date(c.at).toLocaleString())}</p>
     <p>Voting ends in <b class="countdown" data-deadline="${deadline}">${timeLeft(deadline)}</b></p>
     ${[...options].map(([to, who]) => `<div class="option">
-      <h3 class="gd">Move to #${to}${to === c.to ? " (original)" : ""}</h3>
+      <h3 class="gd">Move to #${to}</h3>
       ${to === now ? "" : neighbourBoxes(c.level, Math.min(to, LIST.length))}
       <p>Approved by: ${names(who)}</p>
       ${voteButton(to, "Approve this")}

@@ -42,6 +42,14 @@ const OWN_REMOVE_ENABLED = true;
 // database.rules.json first, then set this to true.
 const CHANGES_ENABLED = true;
 
+// The database doesn't let anyone edit a suggestion, so owner-approved fixes go here.
+// Each moves suggestions of `from` on one pending level to `to`, but only ones sent
+// before `before`: anything suggested after the fix is left exactly as typed.
+const SUGGESTION_FIXES = [
+  // Walk: removing Mini Processing shifted the list up, so #60 became #59 (2026-11-29)
+  { verification: "-P7dAnBBbMb7CVCZRETp", from: 60, to: 59, before: 1796003242845 },
+];
+
 // The name in the "contact ... to fix a mistake" messages.
 const ADMIN = "KingPenguin108";
 
