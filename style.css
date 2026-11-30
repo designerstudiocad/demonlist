@@ -39,7 +39,14 @@ nav summary::after { content: " ▾"; }
 nav summary:hover, nav summary.on, nav details[open] summary { background: #fff3; }
 nav details > .panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: max-content; max-width: calc(100vw - 32px); padding: 6px; margin: 0; background: #061436; }
 nav details > div a { display: block; }
-.badge { display: inline-block; min-width: 1.5em; padding: 0 5px; border: 2px solid #fff; border-radius: 999px; background: #e0202e; color: #fff; font: 900 .8rem/1.4 Nunito, sans-serif; text-align: center; vertical-align: middle; }
+.badge { position: relative; display: inline-block; min-width: 1.5em; padding: 0 5px; border: 2px solid #fff; border-radius: 999px; background: #e0202e; color: #fff; font: 900 .8rem/1.4 Nunito, sans-serif; text-align: center; vertical-align: middle; }
+.badge:not(.done) { margin-right: 5px; }
+.badge.done { background: #6d7688; }
+.badge img { position: absolute; top: -9px; right: -7px; width: auto; height: 15px; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); pointer-events: none; }
+.facts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.option { background: #ffffff0f; border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
+.counter { max-width: 460px; margin: 0 auto 12px; }
+.vote-for[aria-pressed="false"] { background: linear-gradient(#5aa9ff, #1653b8); }
 .countdown { font-size: 1.3rem; color: #ffd53d; font-variant-numeric: tabular-nums; }
 .big-note { font-size: 1.15rem; }
 .vote { max-width: 360px; margin: 0 auto; }

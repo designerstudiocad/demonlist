@@ -114,6 +114,53 @@
           ".validate": false
         }
       }
+    },
+    "changes": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)) || (data.exists() && !newData.exists() && auth.token.email === data.child('player').val().toLowerCase() + '@demonlist.example.com'))",
+        ".validate": "newData.hasChildren(['level', 'player', 'to', 'from', 'at'])",
+        "level": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+        },
+        "player": {
+          ".validate": "newData.isString() && auth.token.email === newData.val().toLowerCase() + '@demonlist.example.com'"
+        },
+        "to": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000"
+        },
+        "from": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "changeVotes": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && (!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/))",
+        ".validate": "newData.hasChildren(['change', 'player', 'to', 'at'])",
+        "change": {
+          ".validate": "newData.isString() && root.child('changes').child(newData.val()).child('at').isNumber() && now < root.child('changes').child(newData.val()).child('at').val() + 604800000"
+        },
+        "player": {
+          ".validate": "newData.isString() && auth.token.email === newData.val().toLowerCase() + '@demonlist.example.com'"
+        },
+        "to": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

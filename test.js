@@ -164,6 +164,52 @@ assert.deepStrictEqual(["holder", "sender", "KingPenguin108", "other", null].map
 assert.ok(!L.canRemove({ player: "holder" }, "holder")); // hand-added: no id
 assert.strictEqual(L.cleanRecords({ a: { ...rows.ok, by: "z" } }, levels)[0].by, "z");
 
+// ---- placement changes
+const chg = { id: "c1", level: "B", player: "s", to: 45, from: 40, at: T0 };
+const cv = (player, to, at = T0 + H, change = "c1") => ({ change, player, to, at });
+const D = votes => L.decideChange(chg, votes);
+assert.strictEqual(D([]), 45);                                          // only the suggester: 1 approve, 0 reject
+assert.strictEqual(D([cv("a", L.REJECT)]), null);                        // 1-1 is not "more approved"
+assert.strictEqual(D([cv("a", 45), cv("b", L.REJECT)]), 45);
+assert.strictEqual(D([cv("a", L.REJECT), cv("b", L.REJECT), cv("c", 45)]), null);
+assert.strictEqual(D([cv("a", 43)]), 44);                                // the group's example
+assert.strictEqual(D([cv("a", 43), cv("b", 43)]), 43);                   // more approvals wins
+assert.strictEqual(D([cv("a", 43), cv("b", 45)]), 45);
+assert.strictEqual(D([cv("a", 42)]), 44);                                // 43.5 rounds up
+assert.strictEqual(D([cv("a", 43), cv("b", L.REJECT)]), 44);             // two for a move, one against
+assert.strictEqual(D([cv("a", L.REJECT), cv("a", 45, T0 + 2 * H), cv("b", L.REJECT)]), 45); // latest vote
+assert.strictEqual(D([cv("s", L.REJECT)]), null);                        // the suggester may change their mind
+assert.strictEqual(D([cv("a", L.REJECT, T0 + L.CHANGE_MS), cv("b", L.REJECT, T0 + H, "other")]), 45); // late / unrelated
+assert.deepStrictEqual([...L.tallyChange(chg, [cv("a", 43), cv("a", 45, T0 + 2 * H)]).options.keys()], [45, 43]); // stays listed
+assert.deepStrictEqual(L.neighbours(["A", "B", "C", "D"], "B", 3), { harder: "C", easier: "D" });
+assert.deepStrictEqual(L.neighbours(["A", "B", "C", "D"], "B", 1), { harder: null, easier: "A" });
+assert.deepStrictEqual(L.neighbours(["A", "B", "C", "D"], "B", 4), { harder: "D", easier: null });
+const move = { ...chg, level: "A", from: 1, to: 3 };
+let moved = L.buildList(base, ["A", "B", "C"], [], [], T0 + L.CHANGE_MS - 1, [move], []);
+assert.deepStrictEqual([L.listAt(moved.changelog), moved.openChanges.length], [["A", "B", "C"], 1]);
+moved = L.buildList(base, ["A", "B", "C"], [], [], T0 + L.CHANGE_MS, [move], []);
+assert.deepStrictEqual([L.listAt(moved.changelog), moved.openChanges.length], [["B", "C", "A"], 0]);
+assert.strictEqual(L.positionHistory(moved.changelog, "A").at(-1).cause, "moved");
+assert.deepStrictEqual(L.listAt(L.buildList(base, ["A", "B", "C"], [], [], T0 + L.CHANGE_MS, [move], [cv("a", L.REJECT)]).changelog), ["A", "B", "C"]);
+assert.deepStrictEqual(L.listAt(L.buildList(base, ["A", "B", "C"], [], [], T0 + L.CHANGE_MS, [{ ...move, level: "gone" }], []).changelog), ["A", "B", "C"]);
+assert.deepStrictEqual(L.cleanChanges({ ok: move, bad: { ...move, to: 0 } }).map(c => c.id), ["ok"]);
+assert.strictEqual(L.cleanChangeVotes({ a: cv("a", 0), b: cv("b", -1), c: cv("c", "3") }).length, 1);
+
+// ---- notification circles
+const adds = [ver]; // verified by "ver"
+const N = (who, votes = [], open = [chg], cvotes = []) => L.notifications(who, adds, votes, open, cvotes);
+assert.deepStrictEqual(L.badge(N("b", [], []).additions, N("b", [], []).changes), { count: 1, red: true });   // new verification
+assert.deepStrictEqual(L.badge(N("ver", [], []).additions), { count: 1, red: false });                       // the verifier has acted
+assert.deepStrictEqual(L.badge(N("b", [vote("b", 4)], []).additions), { count: 1, red: false });             // voted: grey
+let n = N("b", [vote("b", 4)]);                        // the group's example: addition done, change still needed
+assert.deepStrictEqual([L.badge(n.additions, n.changes), L.badge(n.additions), L.badge(n.changes)],
+  [{ count: 1, red: true }, { count: 1, red: false }, { count: 1, red: true }]);
+n = N("b", [vote("b", 4)], [chg], [cv("b", 0)]);
+assert.deepStrictEqual(L.badge(n.additions, n.changes), { count: 2, red: false });                           // all done: grey sum
+assert.deepStrictEqual(L.badge(N("b").additions, N("b").changes), { count: 2, red: true });
+assert.strictEqual(N("s").changes.todo, 0);                                                                  // suggester has acted
+assert.deepStrictEqual(L.badge(N(null).additions, N(null).changes), { count: 2, red: false });               // signed out
+
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();
 data.CHANGELOG.forEach((c, i) => {

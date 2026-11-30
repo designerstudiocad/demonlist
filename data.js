@@ -38,6 +38,10 @@ const LIST_PERCENT_ENABLED = true;
 // show, because the old database rules refuse everyone else.
 const OWN_REMOVE_ENABLED = true;
 
+// Placement changes (suggest moving a level, 7 days of voting). Publish
+// database.rules.json first, then set this to true.
+const CHANGES_ENABLED = false;
+
 // The name in the "contact ... to fix a mistake" messages.
 const ADMIN = "KingPenguin108";
 

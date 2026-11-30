@@ -8,10 +8,12 @@ const ratingEntries = () => [...RATINGS, ...PLACED.map(v => ({ player: v.player,
 // What data.js says, before any verifications are placed on top of it
 const BASE_NAMES = Object.keys(LEVELS), BASE_CHANGELOG = [...CHANGELOG], BASE_LAST_ADDED = { ...LAST_ADDED };
 let VERIFICATIONS = [], VOTES = [], PENDING = [], PLACED = [];
+let CHANGES = [], CHANGE_VOTES = [], OPEN_CHANGES = [];
 
 // Rebuilds LEVELS, CHANGELOG and LIST, placing every verification whose 72 hours are up.
 function rebuildList() {
-  const state = buildList(BASE_CHANGELOG, BASE_NAMES, VERIFICATIONS, VOTES, Date.now());
+  const state = buildList(BASE_CHANGELOG, BASE_NAMES, VERIFICATIONS, VOTES, Date.now(), CHANGES, CHANGE_VOTES);
+  OPEN_CHANGES = state.openChanges;
   PENDING = state.pending;
   PLACED = state.placed;
   Object.keys(LEVELS).filter(n => !BASE_NAMES.includes(n)).forEach(n => delete LEVELS[n]);
@@ -28,9 +30,11 @@ async function readNode(node) {
   return (await res.json()) ?? {};
 }
 
-let rawData = [{}, {}, {}, {}]; // records, ratings, verifications, votes as last read
+let rawData = [{}, {}, {}, {}, {}, {}]; // records, ratings, verifications, votes, changes, changeVotes as last read
 function applyData() {
-  const [records, ratings, verifications, votes] = rawData;
+  const [records, ratings, verifications, votes, changes, changeVotes] = rawData;
+  CHANGES = cleanChanges(changes);
+  CHANGE_VOTES = cleanChangeVotes(changeVotes);
   VERIFICATIONS = cleanVerifications(verifications);
   VOTES = cleanVotes(votes);
   rebuildList(); // first: records can only attach to levels that exist
@@ -46,6 +50,8 @@ async function loadRecords() {
     RATING_BUTTON_ENABLED ? readNode("ratings") : {},
     VERIFICATIONS_ENABLED ? readNode("verifications") : {},
     VERIFICATIONS_ENABLED ? readNode("votes") : {},
+    CHANGES_ENABLED ? readNode("changes") : {},
+    CHANGES_ENABLED ? readNode("changeVotes") : {},
   ]);
   const snapshot = JSON.stringify(data);
   if (snapshot === recordsSnapshot) return false;
@@ -85,3 +91,13 @@ const saveVote = (verification, placement) => writeRecord("votes", {
   body: JSON.stringify({ verification, player, placement, at: serverTime }),
 });
 const deleteVerification = id => writeRecord(`verifications/${encodeURIComponent(id)}`, { method: "DELETE" });
+const saveChange = (level, to, from) => writeRecord("changes", {
+  method: "POST",
+  body: JSON.stringify({ level, player, to, from, at: serverTime }),
+});
+// to = a position to approve (or suggest), or REJECT. The newest vote per player counts.
+const saveChangeVote = (change, to) => writeRecord("changeVotes", {
+  method: "POST",
+  body: JSON.stringify({ change, player, to, at: serverTime }),
+});
+const deleteChange = id => writeRecord(`changes/${encodeURIComponent(id)}`, { method: "DELETE" });

@@ -181,10 +181,76 @@ function placementFor(v, votes) {
   return Math.round(others.reduce((a, b) => a + b, 2 * v.placement) / (2 + others.length));
 }
 
+// ---- Placement changes: suggestions to move a level, voted on for 7 days ----
+const CHANGE_MS = 7 * 24 * 60 * 60 * 1000;
+const REJECT = 0; // a vote's `to` is a position, or this
+
+function cleanChanges(data) {
+  return Object.entries(data)
+    .filter(([, c]) => c && validName(c.level) && typeof c.player === "string" && c.player
+      && validPlacement(c.to) && validPlacement(c.from) && Number.isFinite(c.at))
+    .map(([id, c]) => ({ id, level: c.level, player: c.player, to: c.to, from: c.from, at: c.at }))
+    .sort((a, b) => a.at - b.at);
+}
+
+function cleanChangeVotes(data) {
+  return Object.values(data)
+    .filter(v => v && typeof v.change === "string" && typeof v.player === "string"
+      && (v.to === REJECT || validPlacement(v.to)) && Number.isFinite(v.at));
+}
+
+// Where a change stands. Everyone has one vote and their latest counts; sending a
+// suggestion is a vote for it. Any position ever suggested stays available to approve.
+function tallyChange(change, votes) {
+  const mine = votes.filter(v => v.change === change.id && v.at < change.at + CHANGE_MS).sort((a, b) => a.at - b.at);
+  const latest = new Map([[change.player, change.to]]);
+  mine.forEach(v => latest.set(v.player, v.to));
+  const options = new Map([[change.to, []]]);
+  mine.forEach(v => v.to === REJECT || options.has(v.to) || options.set(v.to, []));
+  const rejects = [];
+  latest.forEach((to, who) => to === REJECT ? rejects.push(who) : options.get(to).push(who));
+  return { latest, options, rejects };
+}
+
+// The new position, or null to leave the level where it is. It moves only if more people
+// approve a move (any position) than reject. The most approved position wins; a tie for
+// most goes to the rounded average of the tied positions.
+function decideChange(change, votes) {
+  const { options, rejects } = tallyChange(change, votes);
+  const approvals = [...options.values()].reduce((n, who) => n + who.length, 0);
+  if (approvals <= rejects.length) return null;
+  const most = Math.max(...[...options.values()].map(who => who.length));
+  const winners = [...options].filter(([, who]) => who.length === most).map(([to]) => to);
+  return Math.round(winners.reduce((a, b) => a + b) / winners.length);
+}
+
+// What would sit directly above and below `level` if it were at `position`.
+function neighbours(list, level, position) {
+  const others = list.filter(n => n !== level);
+  return { harder: others[position - 2] ?? null, easier: others[position - 1] ?? null };
+}
+
+// ---- Notifications ----
+// For each section: how many items are open, and how many still need this player to act.
+// Sending something counts as acting on it. Signed out, nothing is "needed".
+function notifications(player, pending, votes, openChanges, changeVotes) {
+  const count = (items, acted) => ({ open: items.length, todo: player ? items.filter(i => !acted(i)).length : 0 });
+  return {
+    additions: count(pending, v => v.player === player || votesFor(v, votes).has(player)),
+    changes: count(openChanges, c => tallyChange(c, changeVotes).latest.has(player)),
+  };
+}
+
+// Red with the number needing action wins; otherwise grey with the number still open.
+const badge = (...sections) => {
+  const todo = sections.reduce((n, s) => n + s.todo, 0);
+  return todo ? { count: todo, red: true } : { count: sections.reduce((n, s) => n + s.open, 0), red: false };
+};
+
 // The history including every verification whose 72 hours are up. There is no server:
 // each visitor works this out from the same data, so they all get the same list.
 // ponytail: "is it time yet" uses the visitor's clock; a wrong clock sees it early or late.
-function buildList(baseChangelog, baseNames, verifications, votes, now) {
+function buildList(baseChangelog, baseNames, verifications, votes, now, changes = [], changeVotes = []) {
   const taken = new Set(baseNames.map(n => n.toLowerCase()));
   const pending = [], due = [];
   for (const v of [...verifications].sort((a, b) => a.at - b.at)) {
@@ -192,23 +258,33 @@ function buildList(baseChangelog, baseNames, verifications, votes, now) {
     taken.add(v.name.toLowerCase());
     (v.at + REVIEW_MS <= now ? due : pending).push(v);
   }
+  const openChanges = changes.filter(c => c.at + CHANGE_MS > now);
   // Oldest first by date, then time. Hand-written lines without `at` count as the start of their day.
   const events = [
     ...baseChangelog,
-    ...due.map(v => ({ date: dateIn(v.at + REVIEW_MS), at: v.at + REVIEW_MS, level: v.name, to: placementFor(v, votes), auto: true })),
+    ...due.map(v => ({ date: dateIn(v.at + REVIEW_MS), at: v.at + REVIEW_MS, level: v.name, to: placementFor(v, votes), auto: "add" })),
+    ...changes.filter(c => c.at + CHANGE_MS <= now)
+      .map(c => ({ date: dateIn(c.at + CHANGE_MS), at: c.at + CHANGE_MS, level: c.level, to: decideChange(c, changeVotes), auto: "move" })),
   ].sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0));
   const changelog = [], landed = new Map();
   for (const { auto, ...c } of events) {
     // a suggestion past the bottom of the list means "put it at the bottom"
-    if (auto) {
+    if (auto === "add") {
       c.to = Math.min(c.to, listAt(changelog).length + 1);
       landed.set(c.level, c.to);
+    } else if (auto === "move") {
+      const list = listAt(changelog);
+      // rejected, or the level has since left the list
+      if (c.to === null || !list.includes(c.level)) continue;
+      c.to = Math.min(c.to, list.length);
     }
     changelog.push(c);
   }
   // The verifier's list percent is only kept by a level that is placed on the Main List.
   const placed = due.map(v => ({ ...v, listPercent: landed.get(v.name) <= MAIN_END ? v.listPercent ?? null : null }));
-  return { changelog, placed, pending };
+  // a suggestion about a level that is no longer listed has nothing left to decide
+  const listed = listAt(changelog);
+  return { changelog, placed, pending, openChanges: openChanges.filter(c => listed.includes(c.level)) };
 }
 
 const levelFromVerification = v => ({
@@ -288,5 +364,6 @@ function checkSubmission(sub, list, levels, records) {
 
 if (typeof module !== "undefined") {
   module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, attachVerificationVideos, canRemove, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
+    CHANGE_MS, REJECT, cleanChanges, cleanChangeVotes, tallyChange, decideChange, neighbours, notifications, badge,
     REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, checkVerification, checkPlacement };
 }
