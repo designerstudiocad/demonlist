@@ -151,7 +151,8 @@ for (const bad of [{ by: "x" }, { player: "x" }, { progress: 99 }, { video: unde
 L.attachVerificationVideos(vl, [row]);
 assert.strictEqual(vl.A.video, row.video);
 assert.deepStrictEqual(L.levelRecords("A", vl, [row]).map(r => [r.player, r.id, r.video, !!r.verification]), [["v", "r1", row.video, true]]);
-assert.ok(L.canRemove(L.levelRecords("A", vl, [row])[0], "v")); // verifier can take their own video down
+const vrow = L.levelRecords("A", vl, [row])[0];
+assert.deepStrictEqual([L.canEdit(vrow, "v"), L.canRemove(vrow, "v")], [true, false]); // verifiers edit, never remove
 L.attachVerificationVideos(vl, []); // removed again
 assert.deepStrictEqual([vl.A.video, "videoRecord" in vl.A], ["", false]);
 const fixed = { A: { ...vl.A, video: "https://youtu.be/original" } };
@@ -213,6 +214,31 @@ assert.deepStrictEqual(L.badge(N(null).additions, N(null).changes), { count: 2, 
 const fixes = [{ verification: "v1", from: 60, to: 59, before: 100 }];
 const fixed60 = (item, id = "v1") => L.fixSuggestion({ placement: 60, at: 50, ...item }, id, fixes).placement;
 assert.deepStrictEqual([fixed60({}), fixed60({ at: 100 }), fixed60({ placement: 58 }), fixed60({}, "v2")], [59, 60, 58, 60]);
+
+// ---- editing your own record
+const edit = (player, extra) => ({ player, level: "A", attempts: 12, video: "https://youtu.be/new", at: 500, ...extra });
+const el = { A: { creators: ["x"], publisher: "x", verifier: "v", requirement: null, video: "" } };
+const recs2 = [{ id: "r", player: "p", level: "A", progress: 100, at: 100 }, { player: "hand", level: "A", progress: 100 }];
+const redo = (edits, records = recs2) => { L.undoLevelEdits(el); L.attachVerificationVideos(el, records); return L.applyEdits(el, records, edits); };
+let out = redo([edit("p"), edit("hand", { video: "" })]);
+assert.deepStrictEqual(out.map(r => [r.player, r.attempts, r.video]), [["p", 12, "https://youtu.be/new"], ["hand", 12, undefined]]);
+assert.strictEqual(recs2[0].attempts, undefined); // originals untouched
+assert.strictEqual(redo([edit("p", { at: 50 })])[0].attempts, undefined); // older than the record: ignored (resubmitted)
+assert.strictEqual(redo([edit("p", { at: 600, attempts: 7 }), edit("p")])[0].attempts, 7); // newest edit wins
+redo([edit("v")]); // the verifier's video becomes the verification video
+assert.deepStrictEqual([el.A.video, L.levelRecords("A", el, [])[0].attempts], ["https://youtu.be/new", 12]);
+redo([]); // and goes away cleanly
+assert.deepStrictEqual([el.A.video, el.A.verifierAttempts], ["", undefined]);
+const vvideo = { id: "vv", player: "v", by: "v", level: "A", progress: 100, video: "https://youtu.be/old", at: 100 };
+redo([edit("v", { video: "" })], [vvideo]);
+assert.strictEqual(el.A.video, ""); // verifier clears a video they added earlier
+redo([edit("v", { video: "", at: 50 })], [vvideo]);
+assert.strictEqual(el.A.video, "https://youtu.be/old"); // a video sent after that edit wins
+redo([edit("p")], [vvideo]);
+assert.strictEqual(el.A.video, "https://youtu.be/old");
+assert.deepStrictEqual(L.cleanEdits({ a: edit("p"), b: edit("p", { video: "javascript:x" }), c: edit("p", { attempts: -1 }), d: edit("p", { attempts: 0, video: "" }) }).length, 2);
+assert.strictEqual(L.checkEdit({ attempts: 0, video: "" }), "");
+for (const bad of [{ attempts: NaN }, { attempts: 1.5 }, { enjoyment: 0 }, { video: "nope" }]) assert.ok(L.checkEdit({ attempts: 0, video: "", ...bad }), JSON.stringify(bad));
 
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();

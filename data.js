@@ -50,6 +50,10 @@ const SUGGESTION_FIXES = [
   { verification: "-P7dAnBBbMb7CVCZRETp", from: 60, to: 59, before: 1796003242845 },
 ];
 
+// Editing your own record's attempts and video. Publish database.rules.json first,
+// then set this to true.
+const EDITS_ENABLED = false;
+
 // The name in the "contact ... to fix a mistake" messages.
 const ADMIN = "KingPenguin108";
 

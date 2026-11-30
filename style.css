@@ -50,6 +50,16 @@ nav details > div a { display: block; }
 }
 .edit-vote { font: 700 .85rem Nunito, system-ui, sans-serif; color: #fff; background: #5b6477; border: 2px solid #000; border-radius: 7px; padding: 4px 12px; cursor: pointer; }
 .edit-vote:hover { filter: brightness(1.15); }
+/* records: four even columns, with a slim one kept for your Edit button */
+.records col.act { width: 72px; }
+.records td, .records th { vertical-align: middle; }
+.edit-record { padding: 3px 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.edit-danger { margin-top: 14px; padding-top: 12px; border-top: 1px solid #fff3; }
+.remove[aria-disabled="true"] { background: #565c69; color: #c3c8d1; cursor: not-allowed; }
+.locked-note { min-height: 1.5em; margin: 6px 0 0; color: #ff8a8a; font-weight: 900; font-size: .9rem; }
+.locked-note:not(:empty) { animation: flash .45s ease-in-out 3; }
+@keyframes flash { 50% { opacity: .15; } }
 .my-vote { color: #7dff3a; font-weight: 900; margin: 4px 0 0; }
 .facts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .option { background: #ffffff0f; border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
@@ -143,6 +153,13 @@ a.main { font-weight: 900; }
 a.legacy { opacity: .65; }
 
 @media (max-width: 760px) {
+  /* phones: size columns to their words instead of evenly, so nothing breaks mid-word */
+  .records-box { padding-inline: 8px; }
+  .records { table-layout: auto; font-size: .78rem; }
+  .records col.act { width: auto; }
+  .records th, .records td { padding: 8px 2px; overflow-wrap: normal; white-space: nowrap; }
+  .records td .muted { display: block; font-size: .72rem; }
+  .edit-record { padding: 2px 7px; font-size: .75rem; }
   .face-row { grid-template-columns: auto auto; justify-content: center; }
   .face-row .face { grid-column: 1; }
   .face-row .btn { grid-column: 2; max-width: 190px; }

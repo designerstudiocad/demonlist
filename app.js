@@ -107,6 +107,8 @@ function ratingDialog(name) {
   dialog.showModal();
 }
 
+const isYouTube = url => /^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(url) && !!ytId(url);
+
 function videoDialog(name) {
   const dialog = document.getElementById("video-dialog");
   dialog.innerHTML = `<h2 class="gd">Verification video</h2>
@@ -123,14 +125,16 @@ function videoDialog(name) {
   form.onsubmit = async e => {
     e.preventDefault();
     const video = form.elements.video.value.trim();
-    error.textContent = /^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(video) && ytId(video) ? "" : "Paste a YouTube video link, like https://youtu.be/…";
+    error.textContent = isYouTube(video) ? "" : "Paste a YouTube video link, like https://youtu.be/…";
     if (error.textContent) return;
     save.disabled = true;
     try {
       await loadRecords();
       if (player !== LEVELS[name]?.verifier) throw new Error("Only this level's verifier can add its video.");
       if (LEVELS[name].video) throw new Error("This level already has a verification video.");
-      await saveRecord({ player, level: name, progress: 100, video });
+      // once editing is on, this is an edit too, so later changes replace it cleanly
+      if (EDITS_ENABLED) await saveEdit(name, { attempts: LEVELS[name].verifierAttempts || 0, video });
+      else await saveRecord({ player, level: name, progress: 100, video });
       // saved: show it even if the re-read fails
       await loadRecords().catch(() => Object.assign(LEVELS[name], { video }));
       if (dialog.isConnected) route();
@@ -146,21 +150,105 @@ function videoDialog(name) {
 const removalOn = () => OWN_REMOVE_ENABLED || player === ADMIN;
 
 // "Are you sure?" box before taking a record down. Resolves true only on Yes.
-function confirmRemove(what, level) {
-  const warning = what === "record"
-    ? "You'll lose list points and you'll have to resubmit your record again."
-    : "The video will come off this level and you'll have to submit it again.";
+function confirmRemove(level) {
   const dialog = document.getElementById("remove-box");
   dialog.innerHTML = `<h2 class="gd">Are you sure?</h2>
-    <p>Do you want to remove your ${what} on <b>${esc(level)}</b>?</p>
-    <p class="warn">${warning}</p>
+    <p>Do you want to remove your record on <b>${esc(level)}</b>?</p>
+    <p class="warn">You'll lose list points and you'll have to resubmit your record again.</p>
     <form method="dialog"><button class="remove big-remove" value="yes">Yes, remove it</button> <button class="btn" value="no" autofocus>Cancel</button></form>`;
   dialog.returnValue = ""; // Escape must not reuse an earlier Yes
   dialog.showModal();
   return new Promise(done => dialog.addEventListener("close", () => done(dialog.returnValue === "yes"), { once: true }));
 }
 
-const removable = r => removalOn() && canRemove(r, player);
+function editDialog(name) {
+  const mine = () => levelRecords(name, LEVELS, RECORDS).find(r => canEdit(r, player));
+  const record = mine();
+  if (!record) return;
+  const dialog = document.getElementById("edit-dialog");
+  const verifier = !!record.verification;
+  const rating = ratingsFor(name, ratingEntries()).get(player);
+  // why the remove button is greyed out ("" = it works)
+  const locked = verifier ? "Verifier cannot remove their own record"
+    : !record.id ? "This record was added by hand, so it can't be removed here"
+    : !removalOn() ? "Removing records isn't switched on yet" : "";
+  dialog.innerHTML = `<h2 class="gd">Edit your record</h2>
+    <p><b>${esc(name)}</b> · ${Number(record.progress)}%</p>
+    <form id="edit-form" novalidate>
+      ${EDITS_ENABLED ? `<label>Attempts<input name="attempts" type="number" min="1" step="1" value="${record.attempts ?? ""}" placeholder="None"></label>` : ""}
+      <label>Enjoyment 1–100<input name="enjoyment" type="number" min="1" max="100" step="1" value="${rating ?? ""}" placeholder="No rating yet" aria-describedby="edit-hint"></label>
+      <p class="muted" id="edit-hint">${RATING_HINT}</p>
+      ${EDITS_ENABLED ? `<label>${verifier ? "Verification video (YouTube link)" : "Completion video link"}<input name="video" type="url" maxlength="300" value="${esc(record.video || "")}" placeholder="https://youtu.be/…"></label>
+      ${verifier ? `<p class="muted">This is the video shown on the level and in the list.</p>` : ""}` : `<p class="muted">Editing attempts and videos is being switched on soon.</p>`}
+      <button class="btn">Save changes</button>
+      <button type="button" class="btn" id="edit-cancel">Cancel</button>
+      <p id="edit-error" role="alert" class="warn"></p>
+    </form>
+    <div class="edit-danger">
+      <button type="button" class="remove" id="edit-remove" aria-disabled="${!!locked}">Remove completion</button>
+      <p id="edit-locked" class="locked-note" role="status"></p>
+    </div>`;
+  const $ = id => document.getElementById(id);
+  const form = $("edit-form"), error = $("edit-error"), save = form.querySelector("button"), remove = $("edit-remove");
+  $("edit-cancel").onclick = () => dialog.close();
+  const fail = err => {
+    error.textContent = err instanceof TypeError ? "Couldn't connect. Check your internet and try again." : err.message;
+    save.disabled = false;
+    account();
+  };
+
+  let hide;
+  remove.onclick = async () => {
+    if (locked) { // greyed out: just flash why
+      const note = $("edit-locked");
+      clearTimeout(hide);
+      note.textContent = "";
+      void note.offsetWidth; // restart the flash
+      note.textContent = locked;
+      hide = setTimeout(() => note.textContent = "", 2800);
+      return;
+    }
+    dialog.close();
+    if (!await confirmRemove(name)) return dialog.showModal();
+    try {
+      await deleteRecord(record.id);
+      await loadRecords();
+      route();
+    } catch (err) {
+      alert(err.message);
+      account();
+      route();
+    }
+  };
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const { attempts, enjoyment, video } = form.elements;
+    const next = {
+      // blank means none (stored as 0); a typed 0 is a mistake, not blank
+      attempts: !attempts ? record.attempts || 0 : attempts.validity.badInput ? NaN : attempts.value === "" ? 0 : Number(attempts.value) || NaN,
+      video: video ? video.value.trim() : record.video || "",
+      ...((enjoyment.value || enjoyment.validity.badInput) && { enjoyment: enjoyment.validity.badInput ? NaN : Number(enjoyment.value) }),
+    };
+    const videoChanged = next.video !== (record.video || "");
+    error.textContent = checkEdit(next)
+      || (verifier && videoChanged && next.video && !isYouTube(next.video) ? "The verification video has to be a YouTube link." : "")
+      || (next.enjoyment === undefined && rating !== undefined ? "A rating can be changed but not cleared." : "");
+    if (error.textContent) return;
+    save.disabled = true;
+    try {
+      await loadRecords();
+      if (!mine()) throw new Error("That record isn't there any more.");
+      if (videoChanged || next.attempts !== (record.attempts || 0)) await saveEdit(name, next);
+      if (next.enjoyment !== undefined && next.enjoyment !== rating) await saveRating(name, next.enjoyment);
+      await loadRecords();
+      if (dialog.isConnected) route();
+    } catch (err) {
+      fail(err);
+    }
+  };
+  dialog.showModal();
+}
 
 function levelPage(name) {
   if (!Object.hasOwn(LEVELS, name)) return notFound();
@@ -184,18 +272,26 @@ function levelPage(name) {
       ${id ? "" : l.video ? `<p><a href="${esc(l.video)}" target="_blank" rel="noopener">Verification video</a></p>` : `<p class="muted">No verification video yet</p>`}
       <div class="facts">${facts.map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span>${k === "Level ID" && l.id ? `<button type="button" class="btn" id="copy-id" aria-live="polite">Copy ID</button>` : ""}${k === "Enjoyment" && RATING_BUTTON_ENABLED ? `<button type="button" class="btn" id="rate-open">Submit a rating</button>` : ""}</div>`).join("")}</div>
     </article>
-    <section class="panel center">
+    <section class="panel center records-box">
       <h2 class="gd">Records</h2>
       <p class="muted">${!pos ? (l.unranked ? `Unranked: ${esc(l.unranked)}` : "This level is not on the list.") : l.impossible ? "No new records: impossible due to updates." : minProgress(pos, l.requirement) === null ? "No new records are accepted." : `${minProgress(pos, l.requirement)}% or better to qualify`}</p>
-      <table><tr><th>Record holder</th><th>Progress</th>${RECORD_VIDEO_ENABLED ? "<th>Video</th>" : ""}${ATTEMPTS_ENABLED ? "<th>Attempts</th>" : ""}${records.some(removable) ? "<th>Fix</th>" : ""}</tr>
-      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td>${RECORD_VIDEO_ENABLED ? `<td>${videoLink(r.video)}</td>` : ""}${ATTEMPTS_ENABLED ? `<td>${r.attempts ? Number(r.attempts).toLocaleString("en-US") : "-"}</td>` : ""}${!records.some(removable) ? "" : `<td>${removable(r) ? `<button class="remove" data-id="${esc(r.id)}" data-what="${r.verification ? "verification video" : "record"}">${r.verification ? "Remove video" : "Remove"}</button>` : "-"}</td>`}</tr>`).join("")}
+      <table class="records"><colgroup><col span="${2 + !!RECORD_VIDEO_ENABLED + !!ATTEMPTS_ENABLED}"><col class="act"></colgroup>
+      <tr><th>Record holder</th><th>Progress</th>${RECORD_VIDEO_ENABLED ? "<th>Video</th>" : ""}${ATTEMPTS_ENABLED ? "<th>Attempts</th>" : ""}<th><span class="sr-only">Edit</span></th></tr>
+      ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td>${RECORD_VIDEO_ENABLED ? `<td>${videoLink(r.video)}</td>` : ""}${ATTEMPTS_ENABLED ? `<td>${r.attempts ? Number(r.attempts).toLocaleString("en-US") : "-"}</td>` : ""}<td>${canEdit(r, player) ? `<button type="button" class="edit-vote edit-record" aria-label="Edit your record">Edit</button>` : ""}</td></tr>`).join("")}
       </table>
       ${records.length ? "" : `<p class="muted">No records yet.</p>`}
     </section>
     ${historySection(name)}
     <dialog class="panel popup" id="rate"></dialog>
     <dialog class="panel popup" id="video-dialog"></dialog>
+    <dialog class="panel popup" id="edit-dialog"></dialog>
     <dialog class="panel popup" id="remove-box"></dialog>`;
+  app.querySelectorAll(".edit-record").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    await loadRecords().catch(() => {}); // edit what is saved now
+    b.disabled = false;
+    if (b.isConnected) editDialog(name);
+  });
   const videoOpen = document.getElementById("video-open");
   if (videoOpen) videoOpen.onclick = () => videoDialog(name);
   const rateOpen = document.getElementById("rate-open");
@@ -211,19 +307,6 @@ function levelPage(name) {
     const fail = () => prompt("Copy the level ID:", l.id);
     navigator.clipboard ? navigator.clipboard.writeText(l.id).then(() => copyId.textContent = "Copied!", fail) : fail();
   };
-  app.querySelectorAll(".remove").forEach(b => b.onclick = async () => {
-    if (!await confirmRemove(b.dataset.what, name)) return;
-    b.disabled = true;
-    try {
-      await deleteRecord(b.dataset.id);
-      await loadRecords();
-      route();
-    } catch (e) {
-      alert(e.message);
-      account();
-      route();
-    }
-  });
 }
 
 function historySection(name) {

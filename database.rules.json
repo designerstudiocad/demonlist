@@ -161,6 +161,31 @@
           ".validate": false
         }
       }
+    },
+    "edits": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && (!data.exists() && newData.exists() && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/))",
+        ".validate": "newData.hasChildren(['player', 'level', 'attempts', 'video', 'at'])",
+        "player": {
+          ".validate": "newData.isString() && auth.token.email === newData.val().toLowerCase() + '@demonlist.example.com'"
+        },
+        "level": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+        },
+        "attempts": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+        },
+        "video": {
+          ".validate": "newData.isString() && newData.val().length <= 300 && (newData.val() === '' || newData.val().beginsWith('http'))"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

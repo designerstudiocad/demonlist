@@ -75,17 +75,65 @@ function attachVerificationVideos(levels, records) {
     if (level.videoRecord) {
       level.video = "";
       delete level.videoRecord;
+      delete level.videoRecordAt;
     }
     if (level.video) continue;
-    const own = records.find(r => r.level === name && r.id && r.video && r.progress === 100
-      && r.player === level.verifier && r.by === level.verifier);
-    if (own) Object.assign(level, { video: own.video, videoRecord: own.id });
+    const own = records.filter(r => r.level === name && r.id && r.video && r.progress === 100
+      && r.player === level.verifier && r.by === level.verifier)
+      .sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+    if (own) Object.assign(level, { video: own.video, videoRecord: own.id, videoRecordAt: own.at || 0 });
   }
 }
 
-// Only the record holder may take their submitted record down; nobody can remove anyone
-// else's. Hand-added records have no id. database.rules.json enforces the same thing.
-const canRemove = (r, who) => !!(r.id && who && r.player === who);
+// ---- Editing your own record ----
+// Saved records never change. An edit is stored beside them: the owner's attempts and
+// video for one level (0 and "" mean none). It applies only to what existed when it was
+// made, so a record that is removed and sent again starts fresh.
+function cleanEdits(data) {
+  return Object.values(data)
+    .filter(e => e && typeof e.player === "string" && typeof e.level === "string" && Number.isFinite(e.at)
+      && (e.attempts === 0 || validAttempts(e.attempts)) && validVideo(e.video))
+    .map(e => ({ player: e.player, level: e.level, attempts: e.attempts, video: e.video, at: e.at }));
+}
+
+// Puts levels back to how they were before any verifier edit.
+function undoLevelEdits(levels) {
+  for (const level of Object.values(levels)) {
+    if (!level.beforeEdit) continue;
+    Object.assign(level, level.beforeEdit);
+    delete level.beforeEdit;
+  }
+}
+
+// Returns the records with edits applied. A verifier's edit changes their level itself,
+// so their video becomes the verification video. Call undoLevelEdits first.
+function applyEdits(levels, records, edits) {
+  const latest = new Map();
+  [...edits].sort((a, b) => a.at - b.at).forEach(e => latest.set(JSON.stringify([e.player, e.level]), e));
+  for (const [name, level] of Object.entries(levels)) {
+    const e = latest.get(JSON.stringify([level.verifier, name]));
+    if (!e || e.at <= (level.videoRecordAt || 0)) continue;
+    level.beforeEdit = { video: level.video, verifierAttempts: level.verifierAttempts };
+    Object.assign(level, { video: e.video, verifierAttempts: e.attempts || undefined });
+  }
+  return records.map(r => {
+    const e = latest.get(JSON.stringify([r.player, r.level]));
+    return e && e.at > (r.at || 0) ? { ...r, video: e.video || undefined, attempts: e.attempts || undefined } : r;
+  });
+}
+
+// Only the record holder may edit a record, or take their submitted one down; nobody can
+// touch anyone else's. A verification can't be removed, and hand-added records have no id.
+// database.rules.json enforces the same ownership.
+const canEdit = (r, who) => !!(who && r.player === who);
+const canRemove = (r, who) => !!(canEdit(r, who) && r.id && !r.verification);
+
+// Returns an error message, or "". Blank attempts/video mean none; blank enjoyment means unchanged.
+function checkEdit({ attempts, video, enjoyment }) {
+  if (attempts !== 0 && !validAttempts(attempts)) return "Attempts must be a whole number from 1 to 10,000,000, or left blank.";
+  if (enjoyment !== undefined && !validEnjoyment(enjoyment)) return "Enjoyment must be a whole number from 1 to 100.";
+  return validVideo(video) ? "" : "The video must be a link starting with http:// or https://, or left blank.";
+}
 
 // All records for a level, verification included, one per player (best), highest first.
 function levelRecords(name, levels, records) {
@@ -114,6 +162,7 @@ function cleanRecords(data, levels) {
       ...(validAttempts(r.attempts) && { attempts: r.attempts }),
       ...(r.video && validVideo(r.video) && { video: r.video }),
       ...(typeof r.by === "string" && { by: r.by }),
+      ...(Number.isFinite(r.at) && { at: r.at }),
       ...(validEnjoyment(r.enjoyment) && { enjoyment: r.enjoyment, at: Number(r.at) || 0 }) }));
 }
 
@@ -369,7 +418,7 @@ function checkSubmission(sub, list, levels, records) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, attachVerificationVideos, canRemove, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
+  module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, attachVerificationVideos, canEdit, canRemove, cleanEdits, undoLevelEdits, applyEdits, checkEdit, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
     CHANGE_MS, REJECT, cleanChanges, cleanChangeVotes, tallyChange, decideChange, neighbours, notifications, badge,
     fixSuggestion, REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, checkVerification, checkPlacement };
 }

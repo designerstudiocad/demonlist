@@ -30,16 +30,18 @@ async function readNode(node) {
   return (await res.json()) ?? {};
 }
 
-let rawData = [{}, {}, {}, {}, {}, {}]; // records, ratings, verifications, votes, changes, changeVotes as last read
+let rawData = [{}, {}, {}, {}, {}, {}, {}]; // records, ratings, verifications, votes, changes, changeVotes, edits as last read
 function applyData() {
-  const [records, ratings, verifications, votes, changes, changeVotes] = rawData;
+  const [records, ratings, verifications, votes, changes, changeVotes, edits] = rawData;
   CHANGES = cleanChanges(changes);
   CHANGE_VOTES = cleanChangeVotes(changeVotes);
   VERIFICATIONS = cleanVerifications(verifications).map(v => fixSuggestion(v, v.id, SUGGESTION_FIXES));
   VOTES = cleanVotes(votes).map(v => fixSuggestion(v, v.verification, SUGGESTION_FIXES));
   rebuildList(); // first: records can only attach to levels that exist
-  RECORDS.splice(0, RECORDS.length, ...HAND_RECORDS, ...cleanRecords(records, LEVELS));
-  attachVerificationVideos(LEVELS, RECORDS);
+  const all = [...HAND_RECORDS, ...cleanRecords(records, LEVELS)];
+  undoLevelEdits(LEVELS);
+  attachVerificationVideos(LEVELS, all);
+  RECORDS.splice(0, RECORDS.length, ...applyEdits(LEVELS, all, cleanEdits(edits)));
   ONLINE_RATINGS = cleanRatings(ratings, LEVELS);
 }
 
@@ -52,6 +54,7 @@ async function loadRecords() {
     VERIFICATIONS_ENABLED ? readNode("votes") : {},
     CHANGES_ENABLED ? readNode("changes") : {},
     CHANGES_ENABLED ? readNode("changeVotes") : {},
+    EDITS_ENABLED ? readNode("edits") : {},
   ]);
   const snapshot = JSON.stringify(data);
   if (snapshot === recordsSnapshot) return false;
@@ -101,3 +104,8 @@ const saveChangeVote = (change, to) => writeRecord("changeVotes", {
   body: JSON.stringify({ change, player, to, at: serverTime }),
 });
 const deleteChange = id => writeRecord(`changes/${encodeURIComponent(id)}`, { method: "DELETE" });
+// Edits are only ever added; the newest one per player and level counts.
+const saveEdit = (level, { attempts, video }) => writeRecord("edits", {
+  method: "POST",
+  body: JSON.stringify({ player, level, attempts, video, at: serverTime }),
+});
