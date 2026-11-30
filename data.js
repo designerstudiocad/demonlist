@@ -112,7 +112,7 @@ const LEVELS = {
   "EVW impossible": level("Beastness09"),
   "owie": level("Beastness09", { id: "84455753" }),
   "Mini Processing": level("Beastness09"),
-  "id search 1": level("Beastness09"),
+  "id search 1": level("Beastness09", { id: "90333770" }),
   "Moi Challenge 2": level("Beastness09", { id: "91238745" }),
   "3 Click Challenge": level("Beastness09"),
   "ball cahla for xgavi": level("Beastness09", { id: "87074888" }),
