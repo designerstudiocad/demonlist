@@ -112,7 +112,7 @@ const LEVELS = {
   "Moi Challenge 2": level("Beastness09"),
   "3 Click Challenge": level("Beastness09"),
   "ball cahla for xgavi": level("Beastness09"),
-  "IAYGOSYAOIYA": level("Beastness09"),
+  "IAYGOSYAOIYA": level("Beastness09", { id: "86907038" }),
   "chal swap w skilazzz": level("Beastness09", { impossible: true }),
   "Crimson Chaos": level("IGotSkillz", { id: "41385262" }),
   "BLADK NUTS": level("Beastness09", { id: "90008899" }),
