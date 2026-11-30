@@ -102,7 +102,7 @@ const LEVELS = {
   "Spikeland": level("Beastness09"),
   "Oscar McClelin": level("Beastness09"),
   "Problemcubic": level("Beastness09", { verifier: "IGotSkillz" }),
-  "speedGEIST": level("Beastness09"),
+  "speedGEIST": level("Beastness09", { id: "89389994" }),
   "Challenge II": level("IGotSkillz"),
   "TURUESU": level("Beastness09"),
   "wave": level("IGotSkillz"),
@@ -223,6 +223,7 @@ const CHANGELOG = [
   { date: "2026-11-28", level: "Unoriginal Tride Cha", to: null },
   { date: "2026-11-29", level: "50K", to: null },
   { date: "2026-11-29", level: "chal swap w skilazzz", to: null },
+  { date: "2026-11-29", at: 1796002712598, level: "Mini Processing", to: null }, // unoriginal level
 ];
 
 // Records submitted on the site are saved in the database, not here. This is only for

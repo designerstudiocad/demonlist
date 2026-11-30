@@ -31,7 +31,7 @@ function points(pos, progress, req) {
 const FACES = [
   [9, "demon-extreme", "Extreme Demon"], [17, "demon-insane", "Insane Demon"], [26, "demon-hard", "Hard Demon"],
   [32, "demon-medium", "Medium Demon"], [38, "demon-easy", "Easy Demon"], [44, "insane", "Insane"],
-  [50, "harder", "Harder"], [61, "hard", "Hard"], [63, "normal", "Normal"], [Infinity, "easy", "Easy"],
+  [49, "harder", "Harder"], [60, "hard", "Hard"], [62, "normal", "Normal"], [Infinity, "easy", "Easy"],
 ];
 const UNRANKED_FACE = ["unrated", "N/A"];
 
