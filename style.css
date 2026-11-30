@@ -48,6 +48,9 @@ nav details > div a { display: block; }
   .badge img { animation: nudge 2.4s ease-in-out infinite; }
   @keyframes nudge { 0%, 72%, 100% { transform: rotate(14deg); } 78% { transform: translateY(-3px) rotate(4deg) scale(1.12); } 84% { transform: rotate(22deg); } 90% { transform: translateY(-1px) rotate(10deg); } }
 }
+.uncompleted summary { display: inline-block; font-size: .9rem; font-weight: 900; color: #b9cbee; cursor: pointer; padding: 4px 10px; border: 1px solid #fff4; border-radius: 8px; }
+.uncompleted summary:hover { background: #fff1; }
+.uncompleted p { line-height: 1.9; }
 .edit-vote { font: 700 .85rem Nunito, system-ui, sans-serif; color: #fff; background: #5b6477; border: 2px solid #000; border-radius: 7px; padding: 4px 12px; cursor: pointer; }
 .edit-vote:hover { filter: brightness(1.15); }
 /* records: four even columns, with a slim one kept for your Edit button */

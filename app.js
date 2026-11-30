@@ -328,6 +328,13 @@ function historySection(name) {
     </section>`;
 }
 
+// Every listed level this player has no record on at all (verifying counts as one).
+function uncompletedHtml(p, links) {
+  const has = new Set([...p.completed, ...p.verified, ...p.progress].map(d => d.name));
+  const rest = LIST.map((name, i) => ({ name, pos: i + 1, progress: 100 })).filter(d => !has.has(d.name));
+  return `<details class="uncompleted"><summary>See Uncompleted (${rest.length})</summary><p>${links(rest)}</p></details>`;
+}
+
 function statsPage() {
   const players = playerStats(LIST, LEVELS, RECORDS, MEMBERS);
   app.innerHTML = `
@@ -354,7 +361,8 @@ function statsPage() {
         <div><b>Hardest</b><span>${beaten[0] ? levelLink(beaten[0].name, beaten[0].pos) : "None"}</span></div>
       </div>
       ${[["Completed", p.completed], ["Verified", p.verified], ["Progress on", p.progress], ["Created", p.created], ["Published", p.published]]
-        .map(([title, a]) => `<h3>${title} (${a.length})</h3><p>${links(a)}</p>`).join("")}`;
+        .map(([title, a]) => `<h3>${title} (${a.length})</h3><p>${links(a)}</p>`).join("")}
+      ${uncompletedHtml(p, links)}`;
     document.querySelectorAll("#players button").forEach(b => b.classList.toggle("on", +b.dataset.i === i));
   };
   document.getElementById("players").onclick = e => {
