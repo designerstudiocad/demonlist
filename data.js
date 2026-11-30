@@ -52,7 +52,7 @@ const SUGGESTION_FIXES = [
 
 // Editing your own record's attempts and video. Publish database.rules.json first,
 // then set this to true.
-const EDITS_ENABLED = false;
+const EDITS_ENABLED = true;
 
 // The name in the "contact ... to fix a mistake" messages.
 const ADMIN = "KingPenguin108";
