@@ -41,7 +41,6 @@ function describeMove(before, after, name, requirement) {
 
 function pendingText(v, site) {
   const projected = Math.min(L.placementFor(v, site.VOTES), site.LIST.length + 1);
-  const others = [...L.votesFor(v, site.VOTES)].map(([who, n]) => `${md(who)}: #${n}`);
   const below = site.LIST[projected - 1];
   return [
     `🆕 ${bold(v.name)} has been verified by ${bold(v.player)}!`,
@@ -49,11 +48,8 @@ function pendingText(v, site) {
     `Level ID: \`${v.levelId}\``,
     `Enjoyment: ${v.enjoyment}/100`,
     `Attempts: ${v.attempts ? v.attempts.toLocaleString("en-US") : "-"}`,
-    `${md(v.player)}'s suggestion: #${v.placement}`,
     v.listPercent && `List percent 🔒 set by ${md(v.player)}: ${v.listPercent}%`,
-    `Others' suggestions: ${others.join(" · ") || "none yet"}`,
     `Would place at #${projected}${below ? ` (above ${md(below)})` : " (bottom of the list)"}`,
-    v.listPercent && projected <= L.MAIN_END && `On the Main List, so records would count from ${v.listPercent}%.`,
     `\nSuggest a placement or submit a record: ${link(`pending/${v.id}`)}`,
     v.video ? `Verification video: ${v.video}` : "No verification video",
   ].filter(Boolean).join("\n");
