@@ -2,6 +2,7 @@
 //   node notify.js state.json     (webhook links come from environment variables)
 //   DAILY=1 posts only the website update log (.github/workflows/daily-updates.yml)
 //   DRY=1 prints instead of posting. TEST=all (or one channel's name) sends a hello.
+//   TEST=hardests posts everyone's current hardest to Milestones.
 const fs = require("fs");
 const L = require("./logic.js");
 
@@ -78,7 +79,7 @@ const MILESTONES_FROM = Date.parse("2026-11-30T20:30:00-08:00");
 
 // The website celebrates records as they're sent. These are the ones nobody is there to send:
 // when a pending level places, for its verifier and anyone who beat it while it waited.
-function placementMilestones(site, since) {
+function placementMilestones(site, since, names) {
   const found = [], list = [];
   for (const c of site.CHANGELOG) {
     const i = list.indexOf(c.level);
@@ -94,11 +95,23 @@ function placementMilestones(site, since) {
       found.push({ at: c.at, channel: "milestones", key: `milestone:${r.player}|${v.id}`, text: L.milestoneText({
         player: r.player, level: v.name, ...hardest, attempts: r.attempts, video: r.video,
         enjoyment: r.verification ? v.enjoyment : r.enjoyment ?? L.ratingsFor(v.name, site.RATINGS_ALL).get(r.player),
-      }) });
+      }, names) });
     }
   }
   return found;
 }
+
+// Each player's current hardest, in the order given. "Jump from" is the next hardest they've beaten.
+function currentHardests(site, players, names) {
+  return players.flatMap(player => {
+    const level = site.LIST.find(n => L.levelRecords(n, site.LEVELS, site.RECORDS).some(r => r.player === player && r.progress === 100));
+    if (!level) return [];
+    const r = L.levelRecords(level, site.LEVELS, site.RECORDS).find(r => r.player === player);
+    return [L.milestoneText({ player, level, ...L.newHardest(player, level, site.LIST, site.LEVELS, site.RECORDS),
+      attempts: r.attempts, video: r.video, enjoyment: L.ratingsFor(level, site.RATINGS_ALL).get(player) ?? r.enjoyment }, names)];
+  });
+}
+const SHOWCASE_ORDER = ["IGotSkillz", "Beastness09", "Xriv2o", "KingPenguin108"];
 
 // updates.json is a list of { id, at, text }, `at` being when the change shipped. At 9 PM
 // Pacific, everything shipped since the last 9 PM goes out as one message (or as soon after
@@ -117,7 +130,7 @@ function updateDigests(updates, sent, now) {
 
 // Everything not posted yet, as [{ channel, key, text }].
 // state.since: results from before the bot was switched on are never announced.
-function messages(site, state, now) {
+function messages(site, state, now, names) {
   const results = [], list = [], moved = new Set();
   for (const c of site.CHANGELOG) {
     const before = [...list];
@@ -142,7 +155,7 @@ function messages(site, state, now) {
     ...site.PENDING.map(v => ({ channel: "pending", key: `pending:${v.id}`, text: pendingText(v, site) })),
     ...site.OPEN_CHANGES.map(c => ({ channel: "changes", key: `change:${c.id}`, text: changeText(c, site) })),
     ...results.sort((a, b) => a.at - b.at).map(({ key, text }) => ({ channel: "changelog", key, text })),
-    ...placementMilestones(site, state.since),
+    ...placementMilestones(site, state.since, names),
   ].filter(m => !state.sent.includes(m.key));
 }
 
@@ -167,11 +180,21 @@ async function send(url, text) {
 
 async function main(stateFile) {
   const { DRY, TEST, DAILY } = process.env;
+  // logs of this public repo are public: never print the names
+  const names = JSON.parse(process.env.MILESTONE_NAMES || "{}");
   const hooks = Object.fromEntries(Object.entries(CHANNELS).map(([channel, name]) => [channel, process.env[name]?.trim()]));
   // the daily job only has the updates webhook; the other job has the rest
-  const mine = Object.keys(CHANNELS).filter(c => TEST ? TEST === "all" || TEST === c : (c === "updates") === !!DAILY);
+  const mine = Object.keys(CHANNELS).filter(c => TEST ? TEST === "all" || TEST === c || (TEST === "hardests" && c === "milestones") : (c === "updates") === !!DAILY);
   const missing = mine.filter(c => !hooks[c]);
   missing.forEach(c => console.log(`No webhook saved for ${c} (${CHANNELS[c]}).`));
+  if (TEST === "hardests") {
+    if (!DRY && !hooks.milestones) throw new Error("No webhook saved for milestones.");
+    for (const text of currentHardests(await loadSite(), SHOWCASE_ORDER, names)) {
+      DRY ? console.log(`--- milestones\n${text}`) : await send(hooks.milestones, text);
+      if (!DRY) console.log("Sent a current hardest.");
+    }
+    return;
+  }
   if (TEST) {
     for (const channel of mine.filter(c => hooks[c])) {
       await send(hooks[channel], `✅ Demonlist is connected. This channel gets the **${channel}** messages.`);
@@ -186,7 +209,7 @@ async function main(stateFile) {
   const save = () => DRY || fs.writeFileSync(stateFile, JSON.stringify(state, null, 1) + "\n");
   save();
   const broken = new Set();
-  const queue = DAILY ? updateDigests(updates, state.sent, Date.now()) : messages(await loadSite(), state, Date.now());
+  const queue = DAILY ? updateDigests(updates, state.sent, Date.now()) : messages(await loadSite(), state, Date.now(), names);
   for (const m of queue) {
     if (broken.has(m.channel) || (!DRY && !hooks[m.channel])) continue;
     try {

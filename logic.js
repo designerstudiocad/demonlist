@@ -421,8 +421,9 @@ function newHardest(player, level, list, levels, records) {
 // level names are typed by players: stop them turning into Discord formatting
 const md = s => String(s).replace(/[\\*_~`|<>\[\]#]/g, "\\$&");
 
-const milestoneText = ({ player, level, pos, previous, attempts, enjoyment, video }) => [
-  `🏆 **${md(player)}** completed their new hardest level: **${md(level)}**!`,
+// `names` is username -> real name, kept privately (this file is public)
+const milestoneText = ({ player, level, pos, previous, attempts, enjoyment, video }, names) => [
+  `🏆 **${md(names?.[player] ? `${names[player]} (${player})` : player)}** completed their new hardest level: **${md(level)}**!`,
   "",
   `Current placement: #${pos}`,
   `Attempts: ${attempts ? attempts.toLocaleString("en-US") : "-"}`,

@@ -481,10 +481,10 @@ function submitPage(pendingId) {
       if (problem) throw new Error(problem);
       const gained = pointsGained(sub, LIST, LEVELS, RECORDS);
       const hardest = sub.progress === 100 && newHardest(sub.player, sub.level, LIST, LEVELS, RECORDS);
-      const message = hardest && milestoneText({ ...sub, ...hardest,
-        enjoyment: sub.enjoyment ?? ratingsFor(sub.level, ratingEntries()).get(sub.player) });
+      const milestone = hardest && { ...sub, ...hardest,
+        enjoyment: sub.enjoyment ?? ratingsFor(sub.level, ratingEntries()).get(sub.player) };
       await saveRecord(sub);
-      if (message) celebrate(message); // not awaited: the record is saved either way
+      if (milestone) celebrate(milestone); // not awaited: the record is saved either way
       // saved: show it even if the re-read fails
       await loadRecords().catch(() => RECORDS.push(sub));
       if (!form.isConnected) return;

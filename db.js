@@ -83,14 +83,16 @@ const deleteRecord = id => writeRecord(`records/${encodeURIComponent(id)}`, { me
 // Sent straight from the browser so it's instant. The Discord link lives in the database where
 // only signed-in members can read it (typed in by hand in the Firebase console).
 // ponytail: a failed send isn't retried; it takes a real server to guarantee delivery.
-async function celebrate(text) {
+async function celebrate(milestone) {
   try {
-    const res = await fetch(`${DATABASE_URL}/secrets/milestones.json?auth=${encodeURIComponent(await idToken())}`, { cache: "no-store" });
-    const url = res.ok ? await res.json() : null;
+    const auth = encodeURIComponent(await idToken());
+    // the link, plus real names if they've been added: both readable by members only
+    const res = await fetch(`${DATABASE_URL}/secrets.json?auth=${auth}`, { cache: "no-store" });
+    const { milestones: url, names } = (res.ok && await res.json()) || {};
     if (!/^https:\/\/(ptb\.|canary\.)?discord(app)?\.com\/api\/webhooks\//.test(url)) return console.warn("Milestones isn't set up yet.");
     const sent = await fetch(url, {
       method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
-      body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }),
+      body: JSON.stringify({ content: milestoneText(milestone, names), allowed_mentions: { parse: [] } }),
     });
     if (!sent.ok) console.warn(`Milestone message refused (${sent.status}).`);
   } catch {

@@ -289,6 +289,8 @@ assert.strictEqual(L.newHardest("p", "C", ["A", "B", "C"], mlv, [done("B")]), nu
 assert.strictEqual(L.newHardest("v", "B", ["A", "B", "C"], mlv, []), null); // verified A, which is harder
 assert.strictEqual(L.milestoneText({ player: "p", level: "A_1", pos: 1, previous: { name: "C", pos: 3 }, attempts: 1200, video: "https://youtu.be/x" }),
   "🏆 **p** completed their new hardest level: **A\\_1**!\n\nCurrent placement: #1\nAttempts: 1,200\nEnjoyment: -\nThis was a jump from #3 **C**\n\nhttps://youtu.be/x");
+assert.ok(L.milestoneText({ player: "p", level: "A", pos: 1 }, { p: "Sam" }).startsWith("🏆 **Sam (p)** completed"));
+assert.ok(L.milestoneText({ player: "p", level: "A", pos: 1 }, { q: "Sam" }).startsWith("🏆 **p** completed"));
 const T = Date.parse("2026-12-05T00:00:00Z"), pl = { id: "n", name: "A", at: T - L.REVIEW_MS, enjoyment: 80 };
 const placedSite = { LEVELS: mlv, PLACED: [pl], RATINGS_ALL: [], CHANGELOG: [{ level: "C", to: 1 }, { level: "A", to: 1, at: T }],
   RECORDS: [{ ...done("A"), at: T - 1000 }, { player: "late", level: "A", progress: 100, at: T + 1000 }] };

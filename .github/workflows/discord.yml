@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: Send only a test message - "all" or one channel name
+        description: Send only a test - "all", a channel name, or "hardests"
         type: string
         default: ""
 
@@ -43,6 +43,7 @@ jobs:
           DISCORD_CHANGES: ${{ secrets.DISCORD_CHANGES }}
           DISCORD_CHANGELOG: ${{ secrets.DISCORD_CHANGELOG }}
           DISCORD_MILESTONES: ${{ secrets.DISCORD_MILESTONES }}
+          MILESTONE_NAMES: ${{ secrets.MILESTONE_NAMES }}
           DISCORD_UPDATES: ${{ secrets.DISCORD_UPDATES }}
       - name: Save what has been posted
         if: always() && steps.state.outcome == 'success'
