@@ -1,5 +1,6 @@
 // Posts list news to Discord. Run by .github/workflows/discord.yml, not by the website.
 //   node notify.js state.json     (webhook links come from environment variables)
+//   DAILY=1 posts only the website update log (.github/workflows/daily-updates.yml)
 //   DRY=1 prints instead of posting. TEST=1 sends a hello to each channel.
 const fs = require("fs");
 const L = require("./logic.js");
@@ -77,13 +78,17 @@ function changeText(c, site) {
   ].join("\n");
 }
 
-// updates.json is a list of { id, date, text }. A day's bullets go out together once that day
-// is over in Pacific time; "now": true sends one without waiting.
+// updates.json is a list of { id, date, text }. A day's bullets go out together at 9 PM
+// Pacific on the following day (or as soon after as a run happens). No bullets, no message.
 function updateDigests(updates, sent, now) {
-  const today = new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  const zone = { timeZone: "America/Los_Angeles" };
+  // before 9 PM, the newest day that is due is the day before yesterday
+  const hour = Number(new Date(now).toLocaleString("en-US", { ...zone, hour: "2-digit", hourCycle: "h23" }));
+  const today = new Date(now).toLocaleDateString("en-CA", zone);
+  const newest = new Date(Date.parse(`${today}T12:00:00Z`) - (hour >= 21 ? 1 : 2) * 864e5).toISOString().slice(0, 10);
   const days = new Map();
   for (const u of updates) {
-    if (sent.includes(`update:${u.id}`) || !(u.now || u.date < today)) continue;
+    if (sent.includes(`update:${u.id}`) || u.date > newest) continue;
     days.set(u.date, [...(days.get(u.date) || []), u]);
   }
   return [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => {
@@ -95,7 +100,7 @@ function updateDigests(updates, sent, now) {
 
 // Everything not posted yet, as [{ channel, key, text }].
 // state.since: results from before the bot was switched on are never announced.
-function messages(site, updates, state, now) {
+function messages(site, state, now) {
   const results = [], list = [], moved = new Set();
   for (const c of site.CHANGELOG) {
     const before = [...list];
@@ -120,7 +125,6 @@ function messages(site, updates, state, now) {
     ...site.PENDING.map(v => ({ channel: "pending", key: `pending:${v.id}`, text: pendingText(v, site) })),
     ...site.OPEN_CHANGES.map(c => ({ channel: "changes", key: `change:${c.id}`, text: changeText(c, site) })),
     ...results.sort((a, b) => a.at - b.at).map(({ key, text }) => ({ channel: "changelog", key, text })),
-    ...updateDigests(updates, state.sent, now),
   ].filter(m => !state.sent.includes(m.key));
 }
 
@@ -143,9 +147,11 @@ async function send(url, text) {
 }
 
 async function main(stateFile) {
-  const { DRY, TEST } = process.env;
+  const { DRY, TEST, DAILY } = process.env;
   const hooks = Object.fromEntries(Object.entries(CHANNELS).map(([channel, name]) => [channel, process.env[name]?.trim()]));
-  const missing = Object.keys(CHANNELS).filter(c => !hooks[c]);
+  // the daily job only has the updates webhook; the other job has the rest
+  const mine = Object.keys(CHANNELS).filter(c => TEST || (c === "updates") === !!DAILY);
+  const missing = mine.filter(c => !hooks[c]);
   missing.forEach(c => console.log(`No webhook saved for ${c} (${CHANNELS[c]}).`));
   if (TEST) {
     for (const channel of Object.keys(CHANNELS).filter(c => hooks[c])) {
@@ -161,7 +167,8 @@ async function main(stateFile) {
   const save = () => DRY || fs.writeFileSync(stateFile, JSON.stringify(state, null, 1) + "\n");
   save();
   const broken = new Set();
-  for (const m of messages(await loadSite(), updates, state, Date.now())) {
+  const queue = DAILY ? updateDigests(updates, state.sent, Date.now()) : messages(await loadSite(), state, Date.now());
+  for (const m of queue) {
     if (broken.has(m.channel) || (!DRY && !hooks[m.channel])) continue;
     try {
       DRY ? console.log(`--- ${m.channel}\n${m.text}`) : await send(hooks[m.channel], m.text);
@@ -176,4 +183,4 @@ async function main(stateFile) {
 }
 
 if (require.main === module) main(process.argv[2] || "state.json");
-else module.exports = { describeMove, messages };
+else module.exports = { describeMove, messages, updateDigests };

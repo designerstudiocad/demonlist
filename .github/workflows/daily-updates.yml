@@ -1,0 +1,62 @@
+name: Daily website updates
+# Posts yesterday's website changes at 9:00 PM Pacific. GitHub starts scheduled runs late,
+# so several start early and wait for 9:00. Ones after 9:00 are backups; nothing posts twice.
+on:
+  schedule:
+    - cron: "7,37 1-6 * * *" # UTC: about 5 PM to 11 PM Pacific, winter or summer
+  workflow_dispatch:
+    inputs:
+      now:
+        description: Don't wait for 9 PM
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # only to save what has been posted, on the bot-daily branch
+
+concurrency:
+  group: discord-daily # one at a time, so nothing posts twice
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Wait until 9 PM Pacific
+        if: ${{ !inputs.now }}
+        run: |
+          export TZ=America/Los_Angeles
+          wait=$(( $(date -d "$(date +%F) 21:00:00" +%s) - $(date +%s) ))
+          if [ "$wait" -gt 0 ] && [ "$wait" -le 16200 ]; then sleep "$wait"; fi
+      - uses: actions/checkout@v4
+        with:
+          ref: main # the newest list of changes, not the one from when the wait began
+      - name: Load what has already been posted
+        id: state
+        run: |
+          found=0
+          git ls-remote --exit-code origin refs/heads/bot-daily > /dev/null || found=$?
+          if [ "$found" = 0 ]; then
+            git fetch -q --depth=1 origin bot-daily
+            git show FETCH_HEAD:state.json > state.json
+            cp state.json state.before.json
+          elif [ "$found" != 2 ]; then
+            exit 1 # couldn't check: stop, or old updates would be posted again
+          fi
+      - name: Post yesterday's updates, if any
+        run: node notify.js state.json
+        env:
+          DAILY: "1"
+          DISCORD_UPDATES: ${{ secrets.DISCORD_UPDATES }}
+      - name: Save what has been posted
+        if: always() && steps.state.outcome == 'success'
+        run: |
+          [ -f state.json ] || exit 0
+          cmp -s state.json state.before.json && exit 0
+          cp state.json "$RUNNER_TEMP/state.json"
+          git checkout -q --orphan saved
+          git rm -rfq --cached .
+          cp "$RUNNER_TEMP/state.json" state.json
+          git add state.json
+          git -c user.name=demonlist-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Daily updates state"
+          git push -qf origin saved:bot-daily

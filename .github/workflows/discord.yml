@@ -4,7 +4,7 @@ on:
     - cron: "*/5 * * * *" # GitHub often runs these late
   push:
     branches: [main]
-    paths: [updates.json, data.js, notify.js]
+    paths: [data.js, notify.js]
   workflow_dispatch:
     inputs:
       test:
