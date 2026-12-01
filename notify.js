@@ -74,24 +74,19 @@ function changeText(c, site) {
   ].join("\n");
 }
 
-// updates.json is a list of { id, date, text }. A day's bullets go out together at 9 PM
-// Pacific on the following day (or as soon after as a run happens). No bullets, no message.
+// updates.json is a list of { id, at, text }, `at` being when the change shipped. At 9 PM
+// Pacific, everything shipped since the last 9 PM goes out as one message (or as soon after
+// as a run happens). No bullets, no message.
 function updateDigests(updates, sent, now) {
-  const zone = { timeZone: "America/Los_Angeles" };
-  // before 9 PM, the newest day that is due is the day before yesterday
-  const hour = Number(new Date(now).toLocaleString("en-US", { ...zone, hour: "2-digit", hourCycle: "h23" }));
-  const today = new Date(now).toLocaleDateString("en-CA", zone);
-  const newest = new Date(Date.parse(`${today}T12:00:00Z`) - (hour >= 21 ? 1 : 2) * 864e5).toISOString().slice(0, 10);
-  const days = new Map();
-  for (const u of updates) {
-    if (sent.includes(`update:${u.id}`) || u.date > newest) continue;
-    days.set(u.date, [...(days.get(u.date) || []), u]);
-  }
-  return [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => {
-    const keys = items.map(u => `update:${u.id}`);
-    const title = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
-    return { channel: "updates", key: keys[0], keys, text: [`🛠️ **Website updates · ${title}**`, ...items.map(u => `• ${u.text}`)].join("\n") };
-  });
+  // Pacific wall-clock time, "2026-12-01 21:00:00": comparing these handles summer time
+  const wall = ms => new Date(ms).toLocaleString("sv-SE", { timeZone: "America/Los_Angeles" });
+  let [day, time] = wall(now).split(" ");
+  if (time < "21:00:00") day = new Date(Date.parse(`${day}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+  const items = updates.filter(u => !sent.includes(`update:${u.id}`) && wall(Date.parse(u.at)) <= `${day} 21:00:00`);
+  if (!items.length) return [];
+  const keys = items.map(u => `update:${u.id}`);
+  const title = new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
+  return [{ channel: "updates", key: keys[0], keys, text: [`🛠️ **Website updates · ${title}**`, ...items.map(u => `• ${u.text}`)].join("\n") }];
 }
 
 // Everything not posted yet, as [{ channel, key, text }].

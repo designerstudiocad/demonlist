@@ -1,5 +1,5 @@
 name: Daily website updates
-# Posts yesterday's website changes at 9:00 PM Pacific. GitHub starts scheduled runs late,
+# Posts the website changes since the last 9 PM, at 9:00 PM Pacific. GitHub starts scheduled runs late,
 # so several start early and wait for 9:00. Ones after 9:00 are backups; nothing posts twice.
 on:
   schedule:
@@ -43,7 +43,7 @@ jobs:
           elif [ "$found" != 2 ]; then
             exit 1 # couldn't check: stop, or old updates would be posted again
           fi
-      - name: Post yesterday's updates, if any
+      - name: Post the day's updates, if any
         run: node notify.js state.json
         env:
           DAILY: "1"

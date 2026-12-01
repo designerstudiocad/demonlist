@@ -268,15 +268,17 @@ const site = { LEVELS: {}, LIST: ["B", "A"], PENDING: [], VOTES: [], OPEN_CHANGE
 const posts = sent => N2.messages(site, { since: 1000, sent }, 10000);
 assert.deepStrictEqual(posts([]).map(m => m.key), ["log:B|5000", "kept:c"]); // nothing from before the bot
 assert.deepStrictEqual(posts(["log:B|5000", "kept:c"]), []);
-// a day's bullets go out together at 9 PM Pacific the next day, once
-const ups = [{ id: "1", date: "2026-11-30", text: "a" }, { id: "2", date: "2026-11-30", text: "b" }, { id: "3", date: "2026-12-01", text: "c" }];
+// at 9 PM Pacific, everything since the last 9 PM goes out together, once
+const ups = [["1", "2026-11-30T23:30:00-08:00", "a"], ["2", "2026-12-01T20:59:00-08:00", "b"], ["3", "2026-12-01T21:30:00-08:00", "c"]]
+  .map(([id, at, text]) => ({ id, at, text }));
 const digest = (iso, sent = []) => N2.updateDigests(ups, sent, Date.parse(iso));
-assert.deepStrictEqual(digest("2026-12-01T20:59:59-08:00"), []);
-assert.strictEqual(digest("2026-12-01T21:00:00-08:00").map(m => m.text).join(), "🛠️ **Website updates · Monday, November 30**\n• a\n• b");
+assert.deepStrictEqual(digest("2026-11-30T23:59:00-08:00"), []);
+assert.strictEqual(digest("2026-12-01T21:00:00-08:00")[0].text, "🛠️ **Website updates · Tuesday, December 1**\n• a\n• b");
+assert.deepStrictEqual(digest("2026-12-01T22:00:00-08:00", ["update:1", "update:2"]), []); // shipped after 9: waits
 assert.deepStrictEqual(digest("2026-12-02T08:00:00-08:00").map(m => m.keys), [["update:1", "update:2"]]); // missed 9 PM: still sent
 assert.deepStrictEqual(digest("2026-12-02T21:00:00-08:00", ["update:1", "update:2"]).map(m => m.keys), [["update:3"]]);
 assert.deepStrictEqual(digest("2026-12-03T21:00:00-08:00", ["update:1", "update:2", "update:3"]), []); // nothing new, no message
-assert.strictEqual(N2.updateDigests([{ id: "s", date: "2027-06-01", text: "x" }], [], Date.parse("2027-06-02T21:00:00-07:00")).length, 1); // summer time
+assert.strictEqual(N2.updateDigests([{ id: "s", at: "2027-06-01T20:30:00-07:00", text: "x" }], [], Date.parse("2027-06-01T21:00:00-07:00")).length, 1); // summer time
 
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();
