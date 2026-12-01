@@ -80,6 +80,24 @@ const saveRecord = ({ player: holder, level, progress, video, attempts, enjoymen
 
 const deleteRecord = id => writeRecord(`records/${encodeURIComponent(id)}`, { method: "DELETE" });
 
+// Sent straight from the browser so it's instant. The Discord link lives in the database where
+// only signed-in members can read it (typed in by hand in the Firebase console).
+// ponytail: a failed send isn't retried; it takes a real server to guarantee delivery.
+async function celebrate(text) {
+  try {
+    const res = await fetch(`${DATABASE_URL}/secrets/milestones.json?auth=${encodeURIComponent(await idToken())}`, { cache: "no-store" });
+    const url = res.ok ? await res.json() : null;
+    if (!/^https:\/\/(ptb\.|canary\.)?discord(app)?\.com\/api\/webhooks\//.test(url)) return console.warn("Milestones isn't set up yet.");
+    const sent = await fetch(url, {
+      method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+      body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }),
+    });
+    if (!sent.ok) console.warn(`Milestone message refused (${sent.status}).`);
+  } catch {
+    console.warn("Couldn't send the milestone message.");
+  }
+}
+
 // Ratings are only ever added; the newest one per player counts.
 const saveRating = (level, enjoyment) => writeRecord("ratings", {
   method: "POST",

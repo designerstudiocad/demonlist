@@ -1,18 +1,17 @@
 // Posts list news to Discord. Run by .github/workflows/discord.yml, not by the website.
 //   node notify.js state.json     (webhook links come from environment variables)
 //   DAILY=1 posts only the website update log (.github/workflows/daily-updates.yml)
-//   DRY=1 prints instead of posting. TEST=1 sends a hello to each channel.
+//   DRY=1 prints instead of posting. TEST=all (or one channel's name) sends a hello.
 const fs = require("fs");
 const L = require("./logic.js");
 
 const SITE = "https://designerstudiocad.github.io/demonlist/";
 const CHANNELS = {
-  pending: "DISCORD_PENDING", changes: "DISCORD_CHANGES",
+  pending: "DISCORD_PENDING", changes: "DISCORD_CHANGES", milestones: "DISCORD_MILESTONES",
   changelog: "DISCORD_CHANGELOG", updates: "DISCORD_UPDATES",
 };
 
-// level names are typed by players: stop them turning into Discord formatting
-const md = s => String(s).replace(/[\\*_~`|<>\[\]#]/g, "\\$&");
+const { md } = L;
 const bold = s => `**${md(s)}**`;
 const when = (ms, style) => `<t:${Math.floor(ms / 1000)}:${style}>`; // shown in each reader's own time zone
 const link = path => `<${SITE}#/${path}>`; // <> stops a preview, so only the video gets one
@@ -74,6 +73,33 @@ function changeText(c, site) {
   ].join("\n");
 }
 
+// Placements before milestones existed are never celebrated.
+const MILESTONES_FROM = Date.parse("2026-11-30T20:30:00-08:00");
+
+// The website celebrates records as they're sent. These are the ones nobody is there to send:
+// when a pending level places, for its verifier and anyone who beat it while it waited.
+function placementMilestones(site, since) {
+  const found = [], list = [];
+  for (const c of site.CHANGELOG) {
+    const i = list.indexOf(c.level);
+    if (i !== -1) list.splice(i, 1);
+    if (c.to !== null) list.splice(c.to - 1, 0, c.level);
+    const v = site.PLACED.find(p => p.name === c.level && p.at + L.REVIEW_MS === c.at);
+    if (!v || c.at < Math.max(since, MILESTONES_FROM)) continue;
+    // only what had been beaten by the time it placed
+    const records = site.RECORDS.filter(r => (r.at || 0) < c.at);
+    for (const r of L.levelRecords(v.name, site.LEVELS, records).filter(r => r.progress === 100)) {
+      const hardest = L.newHardest(r.player, v.name, list, site.LEVELS, records);
+      if (!hardest) continue;
+      found.push({ at: c.at, channel: "milestones", key: `milestone:${r.player}|${v.id}`, text: L.milestoneText({
+        player: r.player, level: v.name, ...hardest, attempts: r.attempts, video: r.video,
+        enjoyment: r.verification ? v.enjoyment : r.enjoyment ?? L.ratingsFor(v.name, site.RATINGS_ALL).get(r.player),
+      }) });
+    }
+  }
+  return found;
+}
+
 // updates.json is a list of { id, at, text }, `at` being when the change shipped. At 9 PM
 // Pacific, everything shipped since the last 9 PM goes out as one message (or as soon after
 // as a run happens). No bullets, no message.
@@ -116,6 +142,7 @@ function messages(site, state, now) {
     ...site.PENDING.map(v => ({ channel: "pending", key: `pending:${v.id}`, text: pendingText(v, site) })),
     ...site.OPEN_CHANGES.map(c => ({ channel: "changes", key: `change:${c.id}`, text: changeText(c, site) })),
     ...results.sort((a, b) => a.at - b.at).map(({ key, text }) => ({ channel: "changelog", key, text })),
+    ...placementMilestones(site, state.since),
   ].filter(m => !state.sent.includes(m.key));
 }
 
@@ -124,7 +151,8 @@ async function loadSite() {
   const code = ["data.js", "logic.js", "db.js"].map(f => fs.readFileSync(`${__dirname}/${f}`, "utf8")).join("\n");
   return new Function(`const LIST = []; // app.js makes this on the website
     ${code}
-    return loadRecords().then(() => ({ LEVELS, CHANGELOG, LIST, PENDING, VOTES, CHANGES, CHANGE_VOTES, OPEN_CHANGES }));`)();
+    return loadRecords().then(() => ({ LEVELS, CHANGELOG, LIST, PENDING, PLACED, VOTES, CHANGES, CHANGE_VOTES, OPEN_CHANGES,
+      RECORDS, RATINGS_ALL: ratingEntries() }));`)();
 }
 
 // Errors never include the webhook link: logs of a public repo are public.
@@ -141,15 +169,15 @@ async function main(stateFile) {
   const { DRY, TEST, DAILY } = process.env;
   const hooks = Object.fromEntries(Object.entries(CHANNELS).map(([channel, name]) => [channel, process.env[name]?.trim()]));
   // the daily job only has the updates webhook; the other job has the rest
-  const mine = Object.keys(CHANNELS).filter(c => TEST || (c === "updates") === !!DAILY);
+  const mine = Object.keys(CHANNELS).filter(c => TEST ? TEST === "all" || TEST === c : (c === "updates") === !!DAILY);
   const missing = mine.filter(c => !hooks[c]);
   missing.forEach(c => console.log(`No webhook saved for ${c} (${CHANNELS[c]}).`));
   if (TEST) {
-    for (const channel of Object.keys(CHANNELS).filter(c => hooks[c])) {
+    for (const channel of mine.filter(c => hooks[c])) {
       await send(hooks[channel], `✅ Demonlist is connected. This channel gets the **${channel}** messages.`);
       console.log(`Test sent: ${channel}`);
     }
-    if (missing.length) process.exitCode = 1;
+    if (missing.length || !mine.length) process.exitCode = 1;
     return;
   }
   const updates = JSON.parse(fs.readFileSync(`${__dirname}/updates.json`, "utf8"));
@@ -174,4 +202,4 @@ async function main(stateFile) {
 }
 
 if (require.main === module) main(process.argv[2] || "state.json");
-else module.exports = { describeMove, messages, updateDigests };
+else module.exports = { describeMove, messages, updateDigests, placementMilestones };

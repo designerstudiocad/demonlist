@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: Send a test message to each channel
-        type: boolean
-        default: false
+        description: Send only a test message - "all" or one channel name
+        type: string
+        default: ""
 
 permissions:
   contents: write # only to save what has been posted, on the bot-state branch
@@ -38,10 +38,11 @@ jobs:
       - name: Post news
         run: node notify.js state.json
         env:
-          TEST: ${{ inputs.test && '1' || '' }}
+          TEST: ${{ inputs.test }}
           DISCORD_PENDING: ${{ secrets.DISCORD_PENDING }}
           DISCORD_CHANGES: ${{ secrets.DISCORD_CHANGES }}
           DISCORD_CHANGELOG: ${{ secrets.DISCORD_CHANGELOG }}
+          DISCORD_MILESTONES: ${{ secrets.DISCORD_MILESTONES }}
           DISCORD_UPDATES: ${{ secrets.DISCORD_UPDATES }}
       - name: Save what has been posted
         if: always() && steps.state.outcome == 'success'

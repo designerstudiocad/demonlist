@@ -262,7 +262,7 @@ assert.strictEqual(N2.describeMove(hundred, insert(hundred, "L20", 1), "L20"), "
 assert.strictEqual(N2.describeMove(hundred, insert(hundred, "L60", 50), "L60"), "**L60** has been raised from #60 to #50, above **L50** and below **L49**. This pushes **L50** into the Extended List.");
 assert.ok(N2.describeMove(hundred, insert(hundred, "L2", 3), "L2").startsWith("**L2** has been lowered from #2 to #3, above **L4** and below **L3**."));
 assert.strictEqual(N2.describeMove(hundred, hundred, "L2"), null);
-const site = { LEVELS: {}, LIST: ["B", "A"], PENDING: [], VOTES: [], OPEN_CHANGES: [], CHANGE_VOTES: [],
+const site = { LEVELS: {}, LIST: ["B", "A"], PLACED: [], PENDING: [], VOTES: [], OPEN_CHANGES: [], CHANGE_VOTES: [],
   CHANGELOG: [{ date: "1969-01-01", level: "A", to: 1 }, { date: "2030-01-01", at: 5000, level: "B", to: 1 }],
   CHANGES: [{ id: "c", level: "A", to: 1, at: 6000 - L.CHANGE_MS }] };
 const posts = sent => N2.messages(site, { since: 1000, sent }, 10000);
@@ -279,6 +279,21 @@ assert.deepStrictEqual(digest("2026-12-02T08:00:00-08:00").map(m => m.keys), [["
 assert.deepStrictEqual(digest("2026-12-02T21:00:00-08:00", ["update:1", "update:2"]).map(m => m.keys), [["update:3"]]);
 assert.deepStrictEqual(digest("2026-12-03T21:00:00-08:00", ["update:1", "update:2", "update:3"]), []); // nothing new, no message
 assert.strictEqual(N2.updateDigests([{ id: "s", at: "2027-06-01T20:30:00-07:00", text: "x" }], [], Date.parse("2027-06-01T21:00:00-07:00")).length, 1); // summer time
+
+// ---- milestones
+const mlv = Object.fromEntries(["A", "B", "C"].map(n => [n, { creators: [], publisher: "v", verifier: "v", video: "", requirement: null }]));
+const done = level => ({ player: "p", level, progress: 100 });
+assert.deepStrictEqual(L.newHardest("p", "A", ["A", "B", "C"], mlv, [done("C")]), { pos: 1, previous: { name: "C", pos: 3 } });
+assert.deepStrictEqual(L.newHardest("p", "B", ["A", "B", "C"], mlv, [{ player: "p", level: "A", progress: 99 }]), { pos: 2, previous: null });
+assert.strictEqual(L.newHardest("p", "C", ["A", "B", "C"], mlv, [done("B")]), null); // already beat harder
+assert.strictEqual(L.newHardest("v", "B", ["A", "B", "C"], mlv, []), null); // verified A, which is harder
+assert.strictEqual(L.milestoneText({ player: "p", level: "A_1", pos: 1, previous: { name: "C", pos: 3 }, attempts: 1200, video: "https://youtu.be/x" }),
+  "🏆 **p** completed their new hardest level: **A\\_1**!\n\nCurrent placement: #1\nAttempts: 1,200\nEnjoyment: -\nThis was a jump from #3 **C**\n\nhttps://youtu.be/x");
+const T = Date.parse("2026-12-05T00:00:00Z"), pl = { id: "n", name: "A", at: T - L.REVIEW_MS, enjoyment: 80 };
+const placedSite = { LEVELS: mlv, PLACED: [pl], RATINGS_ALL: [], CHANGELOG: [{ level: "C", to: 1 }, { level: "A", to: 1, at: T }],
+  RECORDS: [{ ...done("A"), at: T - 1000 }, { player: "late", level: "A", progress: 100, at: T + 1000 }] };
+assert.deepStrictEqual(N2.placementMilestones(placedSite, 0).map(m => m.key), ["milestone:v|n", "milestone:p|n"]);
+assert.deepStrictEqual(N2.placementMilestones(placedSite, T + 1), []);
 
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();

@@ -408,6 +408,30 @@ function playerStats(list, levels, records, members = []) {
   return ranked;
 }
 
+// ---- Milestones: a completion harder than anything the player had beaten ----
+// null unless beating `level` is a new hardest. Verifications count as completions.
+function newHardest(player, level, list, levels, records) {
+  const pos = list.indexOf(level) + 1;
+  const i = list.findIndex(name => name !== level
+    && levelRecords(name, levels, records).some(r => r.player === player && r.progress === 100));
+  if (!pos || (i !== -1 && i + 1 < pos)) return null;
+  return { pos, previous: i === -1 ? null : { name: list[i], pos: i + 1 } };
+}
+
+// level names are typed by players: stop them turning into Discord formatting
+const md = s => String(s).replace(/[\\*_~`|<>\[\]#]/g, "\\$&");
+
+const milestoneText = ({ player, level, pos, previous, attempts, enjoyment, video }) => [
+  `🏆 **${md(player)}** completed their new hardest level: **${md(level)}**!`,
+  "",
+  `Current placement: #${pos}`,
+  `Attempts: ${attempts ? attempts.toLocaleString("en-US") : "-"}`,
+  `Enjoyment: ${enjoyment ? `${enjoyment}/100` : "-"}`,
+  previous ? `This was a jump from #${previous.pos} **${md(previous.name)}**` : "This is their first completion on the list",
+  "",
+  video || "No video",
+].join("\n");
+
 // Returns an error message, or "" if the submission is acceptable.
 function checkSubmission(sub, list, levels, records) {
   const pos = list.indexOf(sub.level) + 1;
@@ -431,5 +455,5 @@ function checkSubmission(sub, list, levels, records) {
 if (typeof module !== "undefined") {
   module.exports = { MAIN_END, EXTENDED_END, zone, minProgress, points, FACES, faceFor, listAt, positionHistory, attachVerificationVideos, canEdit, canRemove, cleanEdits, undoLevelEdits, applyEdits, checkEdit, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
     CHANGE_MS, REJECT, cleanChanges, cleanChangeVotes, tallyChange, decideChange, neighbours, notifications, badge,
-    fixSuggestion, REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, waitingRecords, countsWhenPlaced, checkVerification, checkPlacement };
+    fixSuggestion, REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, waitingRecords, countsWhenPlaced, checkVerification, checkPlacement, newHardest, md, milestoneText };
 }

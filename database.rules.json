@@ -1,5 +1,9 @@
 {
   "rules": {
+    "secrets": {
+      ".read": "auth != null && auth.token.email.matches(/^(beastness09|igotskillz|kingpenguin108|xriv2o)@demonlist\\.example\\.com$/)",
+      ".write": false
+    },
     "records": {
       ".read": true,
       "$id": {
