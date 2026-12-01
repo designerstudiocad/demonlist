@@ -1,0 +1,57 @@
+name: Discord
+on:
+  schedule:
+    - cron: "*/5 * * * *" # GitHub often runs these late
+  push:
+    branches: [main]
+    paths: [updates.json, data.js, notify.js]
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test message to each channel
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # only to save what has been posted, on the bot-state branch
+
+concurrency:
+  group: discord # two runs at once would post twice
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load what has already been posted
+        id: state
+        run: |
+          found=0
+          git ls-remote --exit-code origin refs/heads/bot-state > /dev/null || found=$?
+          if [ "$found" = 0 ]; then
+            git fetch -q --depth=1 origin bot-state
+            git show FETCH_HEAD:state.json > state.json
+            cp state.json state.before.json
+          elif [ "$found" != 2 ]; then
+            exit 1 # couldn't check: stop, or old news would be posted again
+          fi
+      - name: Post news
+        run: node notify.js state.json
+        env:
+          TEST: ${{ inputs.test && '1' || '' }}
+          DISCORD_PENDING: ${{ secrets.DISCORD_PENDING }}
+          DISCORD_CHANGES: ${{ secrets.DISCORD_CHANGES }}
+          DISCORD_CHANGELOG: ${{ secrets.DISCORD_CHANGELOG }}
+          DISCORD_UPDATES: ${{ secrets.DISCORD_UPDATES }}
+      - name: Save what has been posted
+        if: always() && steps.state.outcome == 'success'
+        run: |
+          [ -f state.json ] || exit 0
+          cmp -s state.json state.before.json && exit 0
+          cp state.json "$RUNNER_TEMP/state.json"
+          git checkout -q --orphan saved
+          git rm -rfq --cached .
+          cp "$RUNNER_TEMP/state.json" state.json
+          git add state.json
+          git -c user.name=demonlist-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Discord bot state"
+          git push -qf origin saved:bot-state
