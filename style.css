@@ -71,6 +71,9 @@ nav details > div a { display: block; }
 .countdown { font-size: 1.3rem; color: #ffd53d; font-variant-numeric: tabular-nums; }
 .big-note { font-size: 1.15rem; }
 .vote { max-width: 360px; margin: 0 auto; }
+.pending-card { position: relative; }
+.pending-record { position: absolute; right: 20px; bottom: 20px; max-width: 220px; }
+@media (max-width: 800px) { .pending-record { position: static; max-width: none; margin-top: 12px; } }
 
 main { width: min(1000px, 100% - 32px); margin: 20px auto 40px; flex: 1; }
 

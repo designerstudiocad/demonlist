@@ -38,12 +38,15 @@ function applyData() {
   VERIFICATIONS = cleanVerifications(verifications).map(v => fixSuggestion(v, v.id, SUGGESTION_FIXES));
   VOTES = cleanVotes(votes).map(v => fixSuggestion(v, v.verification, SUGGESTION_FIXES));
   rebuildList(); // first: records can only attach to levels that exist
-  const all = [...HAND_RECORDS, ...cleanRecords(records, LEVELS)];
+  const all = [...HAND_RECORDS, ...cleanRecords(records, LEVELS).filter(r => countsWhenPlaced(r, PLACED))];
   undoLevelEdits(LEVELS);
   attachVerificationVideos(LEVELS, all);
   RECORDS.splice(0, RECORDS.length, ...applyEdits(LEVELS, all, cleanEdits(edits)));
   ONLINE_RATINGS = cleanRatings(ratings, LEVELS);
 }
+
+// Records already sent for a pending verification.
+const pendingRecords = v => waitingRecords(v, cleanRecords(rawData[0], { [v.name]: true }));
 
 // Re-reads everything from the database. Returns true if anything changed. Throws if unreachable.
 async function loadRecords() {

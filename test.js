@@ -240,6 +240,17 @@ assert.deepStrictEqual(L.cleanEdits({ a: edit("p"), b: edit("p", { video: "javas
 assert.strictEqual(L.checkEdit({ attempts: 0, video: "" }), "");
 for (const bad of [{ attempts: NaN }, { attempts: 1.5 }, { enjoyment: 0 }, { video: "nope" }]) assert.ok(L.checkEdit({ attempts: 0, video: "", ...bad }), JSON.stringify(bad));
 
+// ---- records sent while a level is pending
+const pv = { id: "v", name: "New", player: "v", at: 1000, listPercent: 60 };
+const rec = (progress, at, level = "New") => ({ player: "p", level, progress, at });
+assert.deepStrictEqual(L.waitingRecords(pv, [rec(100, 1500), rec(100, 500), rec(100, 1500, "Other")]), [rec(100, 1500)]);
+const asPending = (sub) => L.checkSubmission({ player: "p", level: "New", ...sub }, ["New"], { New: L.levelFromVerification(pv) }, []);
+assert.deepStrictEqual([!!asPending({ progress: 59 }), asPending({ progress: 60 }), !!asPending({ player: "v", progress: 100 })], [true, "", true]);
+const kept = (r, listPercent) => L.countsWhenPlaced(r, [{ ...pv, listPercent }]);
+assert.deepStrictEqual([kept(rec(70, 1500), 60), kept(rec(70, 1500), null), kept(rec(100, 1500), null), kept(rec(100, 500), 60), kept(rec(100, 500, "Other"), 60)],
+  [true, false, true, false, true]);
+assert.ok(kept(rec(100, 1000 + L.REVIEW_MS + 1), null));
+
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();
 data.CHANGELOG.forEach((c, i) => {

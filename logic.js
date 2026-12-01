@@ -347,6 +347,17 @@ const levelFromVerification = v => ({
   ...(v.attempts && { verifierAttempts: v.attempts }),
 });
 
+// Records can be sent while a level is still pending. They sit unused until it is placed.
+// Ones older than the verification belong to an earlier, removed submission of the same name.
+const waitingRecords = (v, records) => records.filter(r => r.level === v.name && r.at >= v.at);
+
+// Whether a database record counts, given the placed verifications. One sent during the wait
+// below 100% only counts if the level kept its list percent (landed on the Main List).
+function countsWhenPlaced(r, placed) {
+  const v = placed.find(p => p.name === r.level);
+  return !v || (r.at >= v.at && (r.at >= v.at + REVIEW_MS || r.progress >= (v.listPercent ?? 100)));
+}
+
 // Returns an error message, or "". taken/ids = names and level IDs already used.
 function checkVerification(v, taken, ids, maxPlacement) {
   if (!validName(v.name)) return "Enter the level's name (up to 50 characters).";
@@ -420,5 +431,5 @@ function checkSubmission(sub, list, levels, records) {
 if (typeof module !== "undefined") {
   module.exports = { zone, minProgress, points, FACES, faceFor, listAt, positionHistory, attachVerificationVideos, canEdit, canRemove, cleanEdits, undoLevelEdits, applyEdits, checkEdit, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
     CHANGE_MS, REJECT, cleanChanges, cleanChangeVotes, tallyChange, decideChange, neighbours, notifications, badge,
-    fixSuggestion, REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, checkVerification, checkPlacement };
+    fixSuggestion, REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, waitingRecords, countsWhenPlaced, checkVerification, checkPlacement };
 }

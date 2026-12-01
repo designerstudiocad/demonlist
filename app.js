@@ -395,7 +395,14 @@ const levelOptions = filter => LIST.map((n, i) => [n, i + 1]).filter(([, p]) => 
   .map(([n, p]) => `<option value="${esc(n)}">#${p} – ${esc(n)}</option>`).join("");
 
 // Records go straight into the database: no review step, the group trusts each other.
-function submitPage() {
+// With a verification id, the same screen is locked to that pending level.
+function submitPage(pendingId) {
+  const locked = pendingId !== undefined;
+  const pendingNow = () => PENDING.find(p => p.id === pendingId && p.at + REVIEW_MS > Date.now());
+  const v = locked ? pendingNow() : null;
+  if (locked && !v) return blockedPage("Submit a Record", `That level isn't waiting for placement any more. <a href="#/submit">Submit a record</a>`);
+  const canSuggest = locked && player !== v.player;
+  const mine = canSuggest ? votesFor(v, VOTES).get(player) : undefined;
   const blocked = !DATABASE_URL ? "Record submitting isn't switched on yet."
     : !player ? `<a href="#/signin">Sign in</a> as your player to submit a record.` : "";
   if (blocked) {
@@ -405,13 +412,16 @@ function submitPage() {
   app.innerHTML = `
     <h1 class="gd">Submit a Record</h1>
     <form class="panel narrow" id="form" novalidate>
-      <label>Level<select name="level">${levelOptions(p => zone(p) !== "legacy" && !LEVELS[LIST[p - 1]].impossible)}</select></label>
+      <label>Level<select name="level" ${locked ? "disabled" : ""}>${locked ? `<option>${esc(v.name)}</option>` : levelOptions(p => zone(p) !== "legacy" && !LEVELS[LIST[p - 1]].impossible)}</select></label>
+      ${locked ? `<p class="muted">This level is still pending. Your record shows up when it's placed.</p>` : ""}
       <p class="muted" id="need"></p>
-      <label>Record holder<select name="player">${MEMBERS.map(m => `<option ${m === player ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>
+      <label>Record holder<select name="player">${MEMBERS.filter(m => m !== v?.player).map(m => `<option ${m === player ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>
       <label>Progress (%)<input name="progress" type="number" min="1" max="100" value="100"></label>
       ${ATTEMPTS_ENABLED ? `<label>Attempts (optional)<input name="attempts" type="number" min="1" step="1"></label>` : ""}
       ${RECORD_VIDEO_ENABLED ? `<label>Completion video link (optional)<input name="video" type="url" maxlength="300" placeholder="https://youtu.be/…"></label>` : ""}
       ${ENJOYMENT_ENABLED ? `<label>Enjoyment 1–100 (optional)<input name="enjoyment" type="number" min="1" max="100" step="1" aria-describedby="rating-hint"></label><p class="muted" id="rating-hint">${RATING_HINT}</p>` : ""}
+      ${canSuggest ? `<label>Suggested placement (optional)<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1" placeholder="${mine ? `Yours is #${mine}` : ""}"></label>
+      <p class="muted">${mine ? `You already suggested #${mine}. Leave this blank to keep it.` : "This counts as your placement suggestion for this level."}</p>` : ""}
       <button class="btn" id="send">Submit Record</button>
       <p id="error" role="alert"></p>
     </form>
@@ -419,11 +429,13 @@ function submitPage() {
       <h2 class="gd big" id="popup-title">Good job!</h2>
       <p id="gained"></p>
       <p class="muted"><small>If you think you made a mistake with this submission, contact ${esc(ADMIN)} to get it fixed.</small></p>
-      <form method="dialog"><a class="btn" id="view">View level</a> <button class="btn">Close</button></form>
+      <form method="dialog">${locked ? `<a class="btn" href="#/pending">Back to pending additions</a>` : `<a class="btn" id="view">View level</a>`} <button class="btn">Close</button></form>
     </dialog>`;
   const $ = id => document.getElementById(id);
   const form = $("form"), error = $("error"), send = $("send"), popup = $("popup");
   const need = () => {
+    if (locked) return $("need").textContent = !v.listPercent || v.listPercent === 100 ? "Needs 100%."
+      : `Needs ${v.listPercent}% or better. Under 100% only counts if the level lands on the Main List.`;
     const name = form.elements.level.value;
     $("need").textContent = name
       ? `Needs ${minProgress(LIST.indexOf(name) + 1, LEVELS[name].requirement)}% or better.` : "";
@@ -432,7 +444,9 @@ function submitPage() {
   form.onsubmit = async e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(form));
-    const sub = { level: f.level || "", player: f.player, progress: Number(f.progress) };
+    const sub = { level: locked ? v.name : f.level || "", player: f.player, progress: Number(f.progress) };
+    const spot = form.elements.placement;
+    const suggestion = spot && (spot.value || spot.validity.badInput) ? (spot.validity.badInput ? NaN : Number(spot.value)) : undefined;
     if (f.video?.trim()) sub.video = f.video.trim();
     // a half-typed number reads as "", so ask the input whether it is bad rather than blank
     if (form.elements.attempts?.validity.badInput) sub.attempts = NaN;
@@ -443,6 +457,26 @@ function submitPage() {
     error.textContent = "";
     try {
       await loadRecords(); // someone else may have just submitted
+      if (locked) {
+        if (!pendingNow()) throw new Error("This level isn't waiting for placement any more. Use the Submit Record page.");
+        // checked as if the pending level were the only one on the list
+        const problem = checkSubmission(sub, [v.name], { [v.name]: levelFromVerification(v) }, pendingRecords(v))
+          || (suggestion === undefined ? "" : checkPlacement(suggestion, LIST.length + 1));
+        if (problem) throw new Error(problem);
+        await saveRecord(sub);
+        // the record is in; a failed suggestion mustn't look like a failed record
+        let note = "";
+        if (suggestion !== undefined) {
+          await saveVote(v.id, suggestion).then(() => note = ` Your placement suggestion of #${suggestion} was counted.`,
+            () => note = " Your placement suggestion didn't save, so send it from Pending List Additions.");
+        }
+        await loadRecords().catch(() => {});
+        updateBadges();
+        if (!form.isConnected) return;
+        $("gained").textContent = `The record shows up when ${v.name} is placed, and the list points are added then.${note}`;
+        popup.showModal();
+        return;
+      }
       const problem = checkSubmission(sub, LIST, LEVELS, RECORDS);
       if (problem) throw new Error(problem);
       const gained = pointsGained(sub, LIST, LEVELS, RECORDS);
@@ -557,7 +591,10 @@ function pendingCard(v) {
         <button class="btn">${mine ? "Update suggestion" : "Suggest placement"}</button>
         <p role="alert" class="warn"></p>
       </form>${voted ? editButton(v.id, "Edit your suggestion") : ""}`;
-  return `<article class="panel center">
+  const sent = pendingRecords(v).filter(r => r.player === player).sort((a, b) => b.progress - a.progress)[0];
+  const record = !player || player === v.player ? ""
+    : `<div class="pending-record">${sent ? `<p class="muted">✓ Your ${sent.progress}% record is waiting</p>` : ""}${sent?.progress === 100 ? "" : `<a class="btn" href="#/record/${encodeURIComponent(v.id)}">Submit record</a>`}</div>`;
+  return `<article class="panel center pending-card">
     <h2 class="gd">${esc(v.name)}</h2>
     <p>verified by <b>${esc(v.player)}</b> · sent ${esc(new Date(v.at).toLocaleString())}</p>
     <p>Places in <b class="countdown" data-deadline="${deadline}">${timeLeft(deadline)}</b></p>
@@ -567,6 +604,7 @@ function pendingCard(v) {
     <p class="big-note">Would place at <b>#${projected}</b>${below ? ` (above ${esc(below)})` : " (bottom of the list)"}</p>
     ${v.listPercent && zone(projected) === "main" ? `<p class="muted">On the Main List, so records would count from ${v.listPercent}%.</p>` : ""}
     ${voting}
+    ${record}
     ${player === v.player && removalOn() ? `<button type="button" class="remove" data-remove="${esc(v.id)}" data-name="${esc(v.name)}">Remove submission</button>` : ""}
   </article>`;
 }
@@ -868,7 +906,7 @@ function notFound() {
 
 // true while redrawing would wipe something the visitor is doing
 const busy = () => !!document.querySelector("dialog[open]") || /^#\/(submit|signin|timemachine|verify|suggest)/.test(location.hash)
-  || document.activeElement?.matches("#app input");
+  || document.activeElement?.matches("#app input") || !!document.getElementById("form"); // a record form being filled in
 
 // Pick up what other people submitted.
 async function refreshRecords() {
@@ -890,14 +928,14 @@ function route() {
   const pages = {
     "": () => listPage(), list: () => listPage(arg),
     level: () => { let n = arg; try { n = decodeURIComponent(arg); } catch {} levelPage(n); },
-    stats: statsPage, timemachine: timeMachinePage, submit: submitPage, verify: verifyPage, pending: pendingPage, suggest: suggestPage, changes: changesPage, signin: signInPage,
+    stats: statsPage, timemachine: timeMachinePage, submit: () => submitPage(), record: () => submitPage(arg), verify: verifyPage, pending: pendingPage, suggest: suggestPage, changes: changesPage, signin: signInPage,
   };
   (Object.hasOwn(pages, page) ? pages[page] : notFound)();
   const current = page === "list" || page === "level" ? "#/" : `#/${page}`;
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === current));
   const menu = document.getElementById("updates-menu");
   menu.open = false;
-  menu.querySelector("summary").classList.toggle("on", ["suggest", "verify", "pending", "changes"].includes(page));
+  menu.querySelector("summary").classList.toggle("on", ["suggest", "verify", "pending", "changes", "record"].includes(page));
   updateBadges();
 }
 
