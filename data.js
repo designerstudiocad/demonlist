@@ -135,7 +135,7 @@ const LEVELS = {
   "DeCode UFO x20": level("IGotSkillz"),
   "Skillz Challenge 2": level("Beastness09", { id: "84430752" }),
   "Cancer": level("Beastness09", { id: "72272386" }),
-  "RIP Michigun 2": level("IGotSkillz"),
+  "RIP Michigun 2": level("IGotSkillz", { id: "68007024" }),
   "EEEEEK spooder": level("Beastness09", { id: "85876627" }),
   "Moi Challenge 1": level("Beastness09", { id: "80916245" }),
   "Destructo Challer": level("Beastness09", { id: "90381755" }),
