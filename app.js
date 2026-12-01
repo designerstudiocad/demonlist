@@ -594,7 +594,7 @@ function pendingCard(v) {
   const sent = pendingRecords(v).filter(r => r.player === player).sort((a, b) => b.progress - a.progress)[0];
   const record = !player || player === v.player ? ""
     : `<div class="pending-record">${sent ? `<p class="muted">✓ Your ${sent.progress}% record is waiting</p>` : ""}${sent?.progress === 100 ? "" : `<a class="btn" href="#/record/${encodeURIComponent(v.id)}">Submit record</a>`}</div>`;
-  return `<article class="panel center pending-card">
+  return `<article class="panel center pending-card" id="card-${esc(v.id)}">
     <h2 class="gd">${esc(v.name)}</h2>
     <p>verified by <b>${esc(v.player)}</b> · sent ${esc(new Date(v.at).toLocaleString())}</p>
     <p>Places in <b class="countdown" data-deadline="${deadline}">${timeLeft(deadline)}</b></p>
@@ -764,7 +764,7 @@ function changeCard(c) {
     if (!open) return mine === to ? `<p class="my-vote">✓ Your vote</p>` : "";
     return `<button type="button" class="btn vote-for" data-id="${esc(c.id)}" data-to="${to}" aria-pressed="${mine === to}">${mine === to ? "✓ Your vote" : label}</button>`;
   };
-  return `<article class="panel center">
+  return `<article class="panel center" id="card-${esc(c.id)}">
     <h2 class="gd"><a href="#/level/${encodeURIComponent(c.level)}">${esc(c.level)}</a></h2>
     <p>currently <b>#${now}</b> · suggested by <b>${esc(c.player)}</b> · ${esc(new Date(c.at).toLocaleString())}</p>
     <p>Voting ends in <b class="countdown" data-deadline="${deadline}">${timeLeft(deadline)}</b></p>
@@ -937,9 +937,16 @@ function route() {
   menu.open = false;
   menu.querySelector("summary").classList.toggle("on", ["suggest", "verify", "pending", "changes", "record"].includes(page));
   updateBadges();
+  // links like #/pending/<id> (posted in Discord) jump to that card, once, when it has loaded
+  const card = ["pending", "changes"].includes(page) && arg && document.getElementById(`card-${arg}`);
+  if (card && jumped !== location.hash) {
+    jumped = location.hash;
+    card.scrollIntoView();
+  }
 }
+let jumped = "";
 
-addEventListener("hashchange", () => { editing.clear(); route(); scrollTo(0, 0); refreshRecords(); });
+addEventListener("hashchange", () => { editing.clear(); jumped = ""; scrollTo(0, 0); route(); refreshRecords(); });
 // First visit: ask who you are. Skipped once signed in or after "just browsing".
 if (FIREBASE_API_KEY && !player && !store.get("browsing") && !location.hash) history.replaceState(null, "", "#/signin");
 account();

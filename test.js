@@ -251,6 +251,24 @@ assert.deepStrictEqual([kept(rec(70, 1500), 60), kept(rec(70, 1500), null), kept
   [true, false, true, false, true]);
 assert.ok(kept(rec(100, 1000 + L.REVIEW_MS + 1), null));
 
+// ---- Discord messages
+const N2 = require("./notify.js");
+const names = Array.from({ length: 101 }, (_, i) => `L${i + 1}`);
+const insert = (list, n, pos) => { const a = list.filter(x => x !== n); a.splice(pos - 1, 0, n); return a; };
+const hundred = names.slice(0, 100);
+assert.strictEqual(N2.describeMove(hundred, insert(hundred, "New", 10), "New", 60),
+  "**New** has been placed at #10, above **L10** and below **L9**, with a list requirement of 60%. This pushes **L50** into the Extended List, and **L100** into the Legacy List.");
+assert.strictEqual(N2.describeMove(hundred, insert(hundred, "L20", 1), "L20"), "**L20** has been raised from #20 to #1, above **L1**.");
+assert.strictEqual(N2.describeMove(hundred, insert(hundred, "L60", 50), "L60"), "**L60** has been raised from #60 to #50, above **L50** and below **L49**. This pushes **L50** into the Extended List.");
+assert.ok(N2.describeMove(hundred, insert(hundred, "L2", 3), "L2").startsWith("**L2** has been lowered from #2 to #3, above **L4** and below **L3**."));
+assert.strictEqual(N2.describeMove(hundred, hundred, "L2"), null);
+const site = { LEVELS: {}, LIST: ["B", "A"], PENDING: [], VOTES: [], OPEN_CHANGES: [], CHANGE_VOTES: [],
+  CHANGELOG: [{ date: "1969-01-01", level: "A", to: 1 }, { date: "2030-01-01", at: 5000, level: "B", to: 1 }],
+  CHANGES: [{ id: "c", level: "A", to: 1, at: 6000 - L.CHANGE_MS }] };
+const posts = sent => N2.messages(site, [{ id: "u", text: "new" }], { since: 1000, sent }, 10000);
+assert.deepStrictEqual(posts([]).map(m => m.key), ["log:B|5000", "kept:c", "update:u"]); // nothing from before the bot
+assert.deepStrictEqual(posts(["log:B|5000", "kept:c", "update:u"]), []);
+
 // data.js sanity
 const data = new Function(fs.readFileSync(__dirname + "/data.js", "utf8") + "return { LEVELS, CHANGELOG, RECORDS, RATINGS, MEMBERS, LAST_ADDED };")();
 data.CHANGELOG.forEach((c, i) => {
