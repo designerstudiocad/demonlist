@@ -18,5 +18,6 @@
   {"id": "2026-11-30-2", "at": "2026-11-30T12:00:00-08:00", "text": "See Uncompleted dropdown in the Stats Viewer"},
   {"id": "2026-11-30-3", "at": "2026-11-30T12:00:00-08:00", "text": "Submit records for pending levels, with an optional placement suggestion"},
   {"id": "2026-11-30-4", "at": "2026-11-30T12:00:00-08:00", "text": "Discord logs for pending additions, placement changes, final results and website updates"},
-  {"id": "2026-11-30-5", "at": "2026-11-30T12:00:00-08:00", "text": "Links from Discord jump straight to each vote"}
+  {"id": "2026-11-30-5", "at": "2026-11-30T12:00:00-08:00", "text": "Links from Discord jump straight to each vote"},
+  {"id": "2026-11-30-6", "at": "2026-11-30T20:34:21-08:00", "text": "New Milestones channel in Discord that celebrates a player's new hardest completion"}
 ]
