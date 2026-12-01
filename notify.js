@@ -77,6 +77,22 @@ function changeText(c, site) {
   ].join("\n");
 }
 
+// updates.json is a list of { id, date, text }. A day's bullets go out together once that day
+// is over in Pacific time; "now": true sends one without waiting.
+function updateDigests(updates, sent, now) {
+  const today = new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  const days = new Map();
+  for (const u of updates) {
+    if (sent.includes(`update:${u.id}`) || !(u.now || u.date < today)) continue;
+    days.set(u.date, [...(days.get(u.date) || []), u]);
+  }
+  return [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => {
+    const keys = items.map(u => `update:${u.id}`);
+    const title = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
+    return { channel: "updates", key: keys[0], keys, text: [`🛠️ **Website updates · ${title}**`, ...items.map(u => `• ${u.text}`)].join("\n") };
+  });
+}
+
 // Everything not posted yet, as [{ channel, key, text }].
 // state.since: results from before the bot was switched on are never announced.
 function messages(site, updates, state, now) {
@@ -104,7 +120,7 @@ function messages(site, updates, state, now) {
     ...site.PENDING.map(v => ({ channel: "pending", key: `pending:${v.id}`, text: pendingText(v, site) })),
     ...site.OPEN_CHANGES.map(c => ({ channel: "changes", key: `change:${c.id}`, text: changeText(c, site) })),
     ...results.sort((a, b) => a.at - b.at).map(({ key, text }) => ({ channel: "changelog", key, text })),
-    ...updates.map(u => ({ channel: "updates", key: `update:${u.id}`, text: `🛠️ ${u.text}` })),
+    ...updateDigests(updates, state.sent, now),
   ].filter(m => !state.sent.includes(m.key));
 }
 
@@ -149,7 +165,7 @@ async function main(stateFile) {
     if (broken.has(m.channel) || (!DRY && !hooks[m.channel])) continue;
     try {
       DRY ? console.log(`--- ${m.channel}\n${m.text}`) : await send(hooks[m.channel], m.text);
-      state.sent.push(m.key);
+      state.sent.push(...(m.keys || [m.key]));
       save();
     } catch (err) {
       console.error(`${m.channel}: ${err.message}`);

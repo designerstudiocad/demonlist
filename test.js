@@ -265,7 +265,12 @@ assert.strictEqual(N2.describeMove(hundred, hundred, "L2"), null);
 const site = { LEVELS: {}, LIST: ["B", "A"], PENDING: [], VOTES: [], OPEN_CHANGES: [], CHANGE_VOTES: [],
   CHANGELOG: [{ date: "1969-01-01", level: "A", to: 1 }, { date: "2030-01-01", at: 5000, level: "B", to: 1 }],
   CHANGES: [{ id: "c", level: "A", to: 1, at: 6000 - L.CHANGE_MS }] };
-const posts = sent => N2.messages(site, [{ id: "u", text: "new" }], { since: 1000, sent }, 10000);
+const posts = sent => N2.messages(site, [{ id: "u", date: "1969-01-01", text: "new" }], { since: 1000, sent }, 10000);
+// a day's bullets wait until the day is over (Pacific), unless marked "now"
+const ups = [{ id: "1", date: "2026-11-30", text: "a" }, { id: "2", date: "2026-11-30", text: "b" }, { id: "3", date: "2026-12-01", text: "c", now: true }];
+const digest = iso => N2.messages({ ...site, CHANGELOG: [], CHANGES: [] }, ups, { since: 0, sent: [] }, Date.parse(iso));
+assert.deepStrictEqual(digest("2026-11-30T23:59:00-08:00").map(m => m.keys), [["update:3"]]);
+assert.strictEqual(digest("2026-12-01T00:01:00-08:00")[0].text, "🛠️ **Website updates · Monday, November 30**\n• a\n• b");
 assert.deepStrictEqual(posts([]).map(m => m.key), ["log:B|5000", "kept:c", "update:u"]); // nothing from before the bot
 assert.deepStrictEqual(posts(["log:B|5000", "kept:c", "update:u"]), []);
 

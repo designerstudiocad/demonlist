@@ -1,1 +1,22 @@
-[]
+[
+  {"id": "2026-11-28-1", "date": "2026-11-28", "now": true, "text": "The demonlist is live, with level pages, a Stats Viewer, a Time Machine and record submitting"},
+  {"id": "2026-11-28-2", "date": "2026-11-28", "now": true, "text": "Main List is #1–50 and Extended List is #51–100"},
+  {"id": "2026-11-28-3", "date": "2026-11-28", "now": true, "text": "Player sign-in with your own password"},
+  {"id": "2026-11-28-4", "date": "2026-11-28", "now": true, "text": "Records go up instantly, with a popup showing the list points gained"},
+  {"id": "2026-11-28-5", "date": "2026-11-28", "now": true, "text": "Level pages show position history"},
+  {"id": "2026-11-28-6", "date": "2026-11-28", "now": true, "text": "Real GD difficulty faces, plus an Extreme Demon tab icon"},
+  {"id": "2026-11-28-7", "date": "2026-11-28", "now": true, "text": "Level IDs with a Copy ID button"},
+  {"id": "2026-11-28-8", "date": "2026-11-28", "now": true, "text": "Optional attempt counts on records"},
+  {"id": "2026-11-29-1", "date": "2026-11-29", "now": true, "text": "Enjoyment ratings, with an average on each level"},
+  {"id": "2026-11-29-2", "date": "2026-11-29", "now": true, "text": "New level verifications: levels are placed after 72 hours, with placement suggestions from everyone"},
+  {"id": "2026-11-29-3", "date": "2026-11-29", "now": true, "text": "Verifiers set a list percent, kept if the level lands on the Main List"},
+  {"id": "2026-11-29-4", "date": "2026-11-29", "now": true, "text": "Optional videos on records; verification videos show on the list and level pages"},
+  {"id": "2026-11-29-5", "date": "2026-11-29", "now": true, "text": "You can remove your own records"},
+  {"id": "2026-11-29-6", "date": "2026-11-29", "now": true, "text": "New List Updates menu with 7-day voting on placement changes"},
+  {"id": "2026-11-29-7", "date": "2026-11-29", "now": true, "text": "Notification circles show what needs your action"},
+  {"id": "2026-11-30-1", "date": "2026-11-30", "now": true, "text": "Edit your own record: attempts, enjoyment and video"},
+  {"id": "2026-11-30-2", "date": "2026-11-30", "now": true, "text": "See Uncompleted dropdown in the Stats Viewer"},
+  {"id": "2026-11-30-3", "date": "2026-11-30", "now": true, "text": "Submit records for pending levels, with an optional placement suggestion"},
+  {"id": "2026-11-30-4", "date": "2026-11-30", "now": true, "text": "Discord logs for pending additions, placement changes, final results and website updates"},
+  {"id": "2026-11-30-5", "date": "2026-11-30", "now": true, "text": "Links from Discord jump straight to each vote"}
+]
