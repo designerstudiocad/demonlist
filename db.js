@@ -92,7 +92,7 @@ async function celebrate(milestone) {
     if (!/^https:\/\/(ptb\.|canary\.)?discord(app)?\.com\/api\/webhooks\//.test(url)) return console.warn("Milestones isn't set up yet.");
     const sent = await fetch(url, {
       method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
-      body: JSON.stringify({ content: milestoneText(milestone, names), allowed_mentions: { parse: [] } }),
+      body: JSON.stringify({ content: `@everyone\n${milestoneText(milestone, names)}`, allowed_mentions: { parse: ["everyone"] } }),
     });
     if (!sent.ok) console.warn(`Milestone message refused (${sent.status}).`);
   } catch {

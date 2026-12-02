@@ -172,7 +172,7 @@ async function loadSite() {
 async function send(url, text) {
   const res = await fetch(url, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content: text.slice(0, 2000), allowed_mentions: { parse: [] } }),
+    body: JSON.stringify({ content: `@everyone\n${text}`.slice(0, 2000), allowed_mentions: { parse: ["everyone"] } }),
   }).catch(() => ({ ok: false, status: "no connection" }));
   if (!res.ok) throw new Error(`Discord refused (${res.status})`);
   await new Promise(done => setTimeout(done, 1200)); // Discord limits how fast webhooks post
