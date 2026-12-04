@@ -32,16 +32,12 @@ function cards(names) {
 }
 
 const ZONES = { main: "Main List", extended: "Extended List", legacy: "Legacy List" };
-const TABS = { ...ZONES, unranked: "N/A" };
-
 function listPage(tab = "main") {
-  if (!Object.hasOwn(TABS, tab)) tab = "main";
+  if (!Object.hasOwn(ZONES, tab)) tab = "main";
   app.innerHTML = `
-    <div class="tabs">${Object.entries(TABS).map(([k, v]) => `<a class="btn ${k === tab ? "on" : ""}" href="#/list/${k}">${v}</a>`).join("")}</div>
+    <div class="tabs">${Object.entries(ZONES).map(([k, v]) => `<a class="btn ${k === tab ? "on" : ""}" href="#/list/${k}">${v}</a>`).join("")}</div>
     <div class="columns">
-      <section>${cards(tab === "unranked"
-        ? Object.keys(LEVELS).filter(n => LEVELS[n].unranked).map(n => [n, 0])
-        : LIST.map((n, i) => [n, i + 1]).filter(([, pos]) => zone(pos) === tab))}</section>
+      <section>${cards(LIST.map((n, i) => [n, i + 1]).filter(([, pos]) => zone(pos) === tab))}</section>
       <div>
       <aside class="panel">
         <h3 class="gd">Guidelines</h3>
