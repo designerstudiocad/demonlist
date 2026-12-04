@@ -842,3 +842,5 @@ setInterval(() => document.hidden || refreshRecords(), 60000);
 const updatesMenu = document.getElementById("updates-menu");
 addEventListener("click", e => { if (!updatesMenu.contains(e.target) || e.target.closest("a")) updatesMenu.open = false; });
 addEventListener("keydown", e => { if (e.key === "Escape") updatesMenu.open = false; });
+// scrolling over a focused number field would change it; let go of it so the page scrolls instead
+addEventListener("wheel", e => { if (e.target === document.activeElement && e.target.type === "number") e.target.blur(); }, { passive: true });

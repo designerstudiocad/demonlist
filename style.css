@@ -170,7 +170,7 @@ a.legacy { opacity: .65; }
   .thumb { flex-basis: auto; width: 160px; }
 }
 
-/* no up/down arrows on the attempts fields */
-input[name="attempts"] { -moz-appearance: textfield; appearance: textfield; }
-input[name="attempts"]::-webkit-outer-spin-button,
-input[name="attempts"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* number fields are for typing: no up/down arrows (app.js stops scrolling changing them) */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
