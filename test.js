@@ -188,6 +188,23 @@ assert.deepStrictEqual(after([op("a", 3)], T0 + L.OPINION_MS), ["A", "B", "C"]);
 assert.deepStrictEqual(after(pair, T0 + L.OPINION_MS, () => false), ["A", "B", "C"]); // no record
 assert.deepStrictEqual(L.cleanOpinions({ ok: { level: "A", player: "p", to: 2, at: 10 }, old: { level: "A", player: "p", to: 2, at: 4 }, bad: { level: "A", player: "p", to: 0, at: 10 } }, 5), [{ level: "A", player: "p", placement: 2, at: 10 }]);
 
+// numbers follow the list: "below cahla, above walk" survives a level moving above them
+const order = ["x", "y", "cahla", "walk", "B"];
+const was = order.map((level, i) => ({ date: "2026-01-01", at: 1, level, to: i + 1 }));
+const then = (level, to, n = 4, mine = "A") => L.shiftSpot([...was, { date: "2026-01-02", at: 20, level, to }], mine, n, 10);
+assert.strictEqual(then("B", 1), 5);       // moved above: shift down
+assert.strictEqual(then("x", null), 3);    // removed above: shift up
+assert.strictEqual(then("x", 5), 3);       // moved from above to below
+assert.strictEqual(then("B", 4), 4);       // lands exactly there: goes underneath
+assert.strictEqual(then("walk", 1), 5);    // a neighbour moves away: the spot doesn't follow it
+assert.strictEqual(then("B", 1, 4, "x"), 5); // for a level already on the list
+assert.strictEqual(then("x", 5, 4, "x"), 4); // its own moves change nothing
+const early = { ...ver, placement: 2 }; // "between A and B", then a level is added above
+const above = { date: "2026-11-02", at: T0 + 1000, level: "N", to: 1 };
+const spotOf = from => L.listAt(L.buildList([...base, above], ["A", "B", "C", "N"], [early], [], T0 + L.REVIEW_MS, [], undefined, {}, from).changelog);
+assert.deepStrictEqual(spotOf(0), ["N", "A", "New One", "B", "C"]);
+assert.deepStrictEqual(spotOf(Infinity), ["N", "New One", "A", "B", "C"]); // already decided: left alone
+
 // ---- notification circles
 const adds = [ver]; // verified by "ver"
 const N = (who, votes = []) => L.badge(L.notifications(who, adds, votes).additions);

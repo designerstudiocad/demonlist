@@ -8,6 +8,7 @@ const ratingEntries = () => [...RATINGS, ...PLACED.map(v => ({ player: v.player,
 // What data.js says, before any verifications are placed on top of it
 const BASE_NAMES = Object.keys(LEVELS), BASE_CHANGELOG = [...CHANGELOG], BASE_LAST_ADDED = { ...LAST_ADDED };
 let VERIFICATIONS = [], VOTES = [], PENDING = [], PLACED = [];
+let RAW_VOTES = [], RAW_OPINIONS = []; // as sent; the ones above follow the list
 let OPINIONS = [], NEXT_OPINION = Infinity; // when the next opinion takes effect
 const BASE_VERIFIERS = Object.fromEntries(Object.entries(LEVELS).map(([n, l]) => [n, l.verifier]));
 
@@ -18,10 +19,17 @@ function rebuildList() {
   VERIFICATIONS.forEach(v => holders.add(JSON.stringify([v.player, v.name])));
   Object.entries(BASE_VERIFIERS).forEach(([level, who]) => holders.add(JSON.stringify([who, level])));
   const now = Date.now();
-  const state = buildList(BASE_CHANGELOG, BASE_NAMES, VERIFICATIONS, VOTES, now, OPINIONS,
-    (who, level) => holders.has(JSON.stringify([who, level])), BASE_VERIFIERS);
-  NEXT_OPINION = Math.min(...OPINIONS.map(o => o.at + OPINION_MS).filter(t => t > now));
-  PENDING = state.pending;
+  const state = buildList(BASE_CHANGELOG, BASE_NAMES, VERIFICATIONS, RAW_VOTES, now, RAW_OPINIONS,
+    (who, level) => holders.has(JSON.stringify([who, level])), BASE_VERIFIERS, SHIFT_FROM);
+  NEXT_OPINION = Math.min(...RAW_OPINIONS.map(o => o.at + OPINION_MS).filter(t => t > now));
+  // what's still waiting is shown with numbers that match today's list
+  const today = (level, item) => shifted(state.changelog, level, item);
+  PENDING = state.pending.map(v => today(v.name, v));
+  VOTES = RAW_VOTES.map(x => {
+    const v = state.pending.find(p => p.id === x.verification);
+    return v ? today(v.name, x) : x;
+  });
+  OPINIONS = RAW_OPINIONS.map(o => today(o.level, o));
   PLACED = state.placed;
   Object.keys(LEVELS).filter(n => !BASE_NAMES.includes(n)).forEach(n => delete LEVELS[n]);
   PLACED.forEach(v => LEVELS[v.name] = levelFromVerification(v));
@@ -40,9 +48,9 @@ async function readNode(node) {
 let rawData = [{}, {}, {}, {}, {}, {}]; // records, ratings, verifications, votes, opinions, edits as last read
 function applyData() {
   const [records, ratings, verifications, votes, opinions, edits] = rawData;
-  OPINIONS = cleanOpinions(opinions, OPINIONS_FROM);
+  RAW_OPINIONS = cleanOpinions(opinions, OPINIONS_FROM);
   VERIFICATIONS = cleanVerifications(verifications).map(v => fixSuggestion(v, v.id, SUGGESTION_FIXES));
-  VOTES = cleanVotes(votes).map(v => fixSuggestion(v, v.verification, SUGGESTION_FIXES));
+  RAW_VOTES = cleanVotes(votes).map(v => fixSuggestion(v, v.verification, SUGGESTION_FIXES));
   rebuildList(); // first: records can only attach to levels that exist
   const all = [...HAND_RECORDS, ...cleanRecords(records, LEVELS).filter(r => countsWhenPlaced(r, PLACED))];
   undoLevelEdits(LEVELS);

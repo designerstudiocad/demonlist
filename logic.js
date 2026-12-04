@@ -260,6 +260,30 @@ function opinionTarget(list, level, latest, verifier, original) {
   return Math.abs(to - now) > SMALL_MOVE || agreeing >= 2 ? to : null;
 }
 
+// ---- Numbers follow the list ----
+// A number someone sent means a spot between particular levels. When other levels are added,
+// moved or removed afterwards, the number shifts so it still means that spot. A level that
+// lands exactly there goes underneath. What's stored is never changed; this is recalculated.
+const changeTime = c => c.at ?? Date.parse(`${c.date}T00:00:00-08:00`);
+function shiftSpot(changelog, level, n, since) {
+  const list = [];
+  let gap = n - 1; // levels above the wanted spot, not counting `level` itself
+  const where = name => list.filter(x => x !== level).indexOf(name);
+  for (const c of changelog) {
+    const later = c.level !== level && changeTime(c) > since;
+    const from = later ? where(c.level) : -1;
+    const i = list.indexOf(c.level);
+    if (i !== -1) list.splice(i, 1);
+    if (c.to !== null) list.splice(c.to - 1, 0, c.level);
+    if (!later) continue;
+    if (from !== -1 && from < gap) gap--;
+    const to = where(c.level);
+    if (to !== -1 && to < gap) gap++;
+  }
+  return gap + 1;
+}
+const shifted = (changelog, level, item) => ({ ...item, placement: shiftSpot(changelog, level, item.placement, item.at) });
+
 // ---- Notifications ----
 // For each section: how many items are open, and how many still need this player to act.
 // Sending something counts as acting on it. Signed out, nothing is "needed".
@@ -285,7 +309,8 @@ const fixSuggestion = (item, verificationId, fixes) => {
 // ponytail: "is it time yet" uses the visitor's clock; a wrong clock sees it early or late.
 // `opinions` come from record holders; `eligible(player, level)` says who has a record,
 // `verifiers` is level -> username for the levels in data.js.
-function buildList(baseChangelog, baseNames, verifications, votes, now, opinions = [], eligible = () => true, verifiers = {}) {
+// Placements that happened before `shiftFrom` used the numbers exactly as sent.
+function buildList(baseChangelog, baseNames, verifications, votes, now, opinions = [], eligible = () => true, verifiers = {}, shiftFrom = 0) {
   const taken = new Set(baseNames.map(n => n.toLowerCase()));
   const pending = [], due = [];
   for (const v of [...verifications].sort((a, b) => a.at - b.at)) {
@@ -296,23 +321,26 @@ function buildList(baseChangelog, baseNames, verifications, votes, now, opinions
   // Oldest first by date, then time. Hand-written lines without `at` count as the start of their day.
   const events = [
     ...baseChangelog,
-    ...due.map(v => ({ date: dateIn(v.at + REVIEW_MS), at: v.at + REVIEW_MS, level: v.name, to: placementFor(v, votes), auto: "add" })),
+    ...due.map(v => ({ date: dateIn(v.at + REVIEW_MS), at: v.at + REVIEW_MS, level: v.name, auto: "add" })),
     ...opinions.filter(o => o.at + OPINION_MS <= now && eligible(o.player, o.level))
       .map(o => ({ date: dateIn(o.at + OPINION_MS), at: o.at + OPINION_MS, level: o.level, sent: o.at, auto: "opinion" })),
   ].sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0));
   const changelog = [], landed = new Map();
   for (const { auto, ...c } of events) {
     // a suggestion past the bottom of the list means "put it at the bottom"
+    const follow = (level, item) => c.at > shiftFrom ? shifted(changelog, level, item) : item;
     if (auto === "add") {
+      const v = due.find(d => d.name === c.level);
+      c.to = placementFor(follow(v.name, v), votes.filter(x => x.verification === v.id).map(x => follow(v.name, x)));
       c.to = Math.min(c.to, listAt(changelog).length + 1);
       landed.set(c.level, c.to);
     } else if (auto === "opinion") {
       const latest = new Map();
       // only opinions that have waited their full time too
       opinions.filter(o => o.level === c.level && o.at <= c.sent && eligible(o.player, o.level))
-        .forEach(o => latest.set(o.player, o.placement));
+        .forEach(o => latest.set(o.player, follow(c.level, o).placement));
       const v = due.find(d => d.name === c.level);
-      c.to = opinionTarget(listAt(changelog), c.level, latest, v?.player ?? verifiers[c.level], v?.placement);
+      c.to = opinionTarget(listAt(changelog), c.level, latest, v?.player ?? verifiers[c.level], v && follow(c.level, v).placement);
       delete c.sent;
       if (c.to === null) continue;
     }
@@ -436,6 +464,6 @@ function checkSubmission(sub, list, levels, records) {
 
 if (typeof module !== "undefined") {
   module.exports = { MAIN_END, EXTENDED_END, zone, minProgress, points, FACES, faceFor, listAt, positionHistory, attachVerificationVideos, canEdit, canRemove, cleanEdits, undoLevelEdits, applyEdits, checkEdit, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
-    OPINION_MS, cleanOpinions, opinionTarget, notifications, badge,
+    OPINION_MS, cleanOpinions, opinionTarget, shiftSpot, notifications, badge,
     fixSuggestion, REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, waitingRecords, countsWhenPlaced, checkVerification, checkPlacement, newHardest, md, milestoneText };
 }

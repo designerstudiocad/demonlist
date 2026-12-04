@@ -40,6 +40,8 @@ const OWN_REMOVE_ENABLED = true;
 
 // Placement opinions from record holders, which move levels 24 hours after being sent.
 const OPINIONS_ENABLED = true;
+// Placements decided after this moment shift sent numbers to follow the list.
+const SHIFT_FROM = 1796344651689;
 // Rows older than this belong to the old voting system.
 const OPINIONS_FROM = 1796343754943;
 
