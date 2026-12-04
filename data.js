@@ -145,11 +145,6 @@ const LEVELS = {
   "Moi Challenge 1": level("Beastness09", { id: "80916245" }),
   "Destructo Challer": level("Beastness09", { id: "90381755" }),
   "waver gamer": level("Beastness09", { id: "85876233" }),
-
-  // N/A: not ranked, no points
-  "Luck": level("IGotSkillz", { unranked: "luck based" }),
-  "2pasdsaddsafsdfsdsaa": level("Beastness09", { unranked: "2-player" }),
-  "2pasndiuashboacjdoij": level("Beastness09", { unranked: "2-player" }),
 };
 
 // The ranking as imported, hardest first. Don't edit this once history has

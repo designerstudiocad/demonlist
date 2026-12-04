@@ -23,9 +23,9 @@ function cards(names) {
     return `<a class="panel card" href="#/level/${encodeURIComponent(name)}">
       <div class="thumb">${id ? `<img class="yt" src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy">` : faceImg(pos)}</div>
       <div>
-        <h2 class="gd">${pos ? `#${pos} – ` : "N/A – "}${nameHtml(name)}</h2>
+        <h2 class="gd">#${pos} – ${nameHtml(name)}</h2>
         <p>published by <b>${esc(l.publisher)}</b></p>
-        <p class="muted">${!pos ? `Unranked: ${esc(l.unranked || "removed")}` : zone(pos) === "legacy" ? "Legacy: no points" : `${points(pos, 100, l.requirement)} points · list percent ${zone(pos) === "main" ? pct(l.requirement) : "100%"}`}</p>
+        <p class="muted">${zone(pos) === "legacy" ? "Legacy: no points" : `${points(pos, 100, l.requirement)} points · list percent ${zone(pos) === "main" ? pct(l.requirement) : "100%"}`}</p>
         ${l.impossible ? `<p class="warn">Impossible due to updates</p>` : ""}
       </div></a>`;
   }).join("");
@@ -284,7 +284,7 @@ function levelPage(name) {
     </article>
     <section class="panel center records-box">
       <h2 class="gd">Records</h2>
-      <p class="muted">${!pos ? (l.unranked ? `Unranked: ${esc(l.unranked)}` : "This level is not on the list.") : l.impossible ? "No new records: impossible due to updates." : minProgress(pos, l.requirement) === null ? "No new records are accepted." : `${minProgress(pos, l.requirement)}% or better to qualify`}</p>
+      <p class="muted">${!pos ? "This level is not on the list." : l.impossible ? "No new records: impossible due to updates." : minProgress(pos, l.requirement) === null ? "No new records are accepted." : `${minProgress(pos, l.requirement)}% or better to qualify`}</p>
       <table class="records"><colgroup><col span="${2 + !!RECORD_VIDEO_ENABLED + !!ATTEMPTS_ENABLED}"><col class="act"></colgroup>
       <tr><th>Record holder</th><th>Progress</th>${RECORD_VIDEO_ENABLED ? "<th>Video</th>" : ""}${ATTEMPTS_ENABLED ? "<th>Attempts</th>" : ""}<th><span class="sr-only">Edit</span></th></tr>
       ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td>${RECORD_VIDEO_ENABLED ? `<td>${videoLink(r.video)}</td>` : ""}${ATTEMPTS_ENABLED ? `<td>${r.attempts ? Number(r.attempts).toLocaleString("en-US") : "-"}</td>` : ""}<td>${canEdit(r, player) ? `<button type="button" class="edit-vote edit-record" aria-label="Edit your record">Edit</button>` : ""}</td></tr>`).join("")}

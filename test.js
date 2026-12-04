@@ -321,10 +321,10 @@ for (const [name, l] of Object.entries(data.LEVELS)) {
 }
 for (const n of Object.values(data.LAST_ADDED)) assert.ok(n === null || data.LEVELS[n], `LAST_ADDED: unknown level "${n}"`);
 const current = L.listAt(data.CHANGELOG);
-// every level is exactly one of: on the list, N/A, or removed through the CHANGELOG
-for (const [name, l] of Object.entries(data.LEVELS)) {
+// every level is either on the list or removed through the CHANGELOG
+for (const name of Object.keys(data.LEVELS)) {
   const removed = !current.includes(name) && data.CHANGELOG.some(c => c.level === name && c.to === null);
-  assert.strictEqual([current.includes(name), !!l.unranked, removed].filter(Boolean).length, 1, `${name}: must be ranked, unranked or removed`);
+  assert.ok(current.includes(name) || removed, `${name}: must be ranked or removed`);
 }
 for (const r of data.RATINGS) {
   assert.ok(data.LEVELS[r.level], `RATINGS: unknown level "${r.level}"`);
