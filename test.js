@@ -172,9 +172,9 @@ assert.strictEqual(target({ a: 33 }, 38), null);               // the group's ex
 assert.strictEqual(target({ a: 33, b: 33 }, 38), 36);          // two agree, so a small move is fine
 assert.strictEqual(target({ a: 33, b: 43 }, 38), null);        // they pull opposite ways
 assert.strictEqual(target({ a: 20 }, 38), 32);                 // big enough on one person's word
-assert.strictEqual(target({ a: 20 }), 20);                     // verifier never gave a number
+assert.strictEqual(target({ a: 20 }), 32);                     // no verifier number: current spot counts twice
 assert.strictEqual(target({ a: 35 }), null);                   // 3 spots, one person
-assert.strictEqual(target({ a: 34 }), 34);                     // 4 spots
+assert.strictEqual(target({ a: 26 }), 34);                     // 4 spots
 assert.strictEqual(target({ a: 20, v: 20 }, 38), 20);          // verifier's newest beats their original
 assert.strictEqual(target({ a: 500 }), 50);                    // past the end = bottom
 assert.strictEqual(target({}, 38), null);
@@ -182,7 +182,7 @@ assert.strictEqual(L.opinionTarget(spots, "gone", new Map([["a", 1]]), "v"), nul
 const op = (player, placement, at = T0, level = "A") => ({ player, placement, at, level });
 const after = (ops, now, ok) => L.listAt(L.buildList(base, ["A", "B", "C"], [], [], now, ops, ok).changelog);
 const pair = [op("a", 3), op("b", 3)];
-assert.deepStrictEqual(after(pair, T0 + L.OPINION_MS), ["B", "C", "A"]);
+assert.deepStrictEqual(after(pair, T0 + L.OPINION_MS), ["B", "A", "C"]);
 assert.deepStrictEqual(after(pair, T0 + L.OPINION_MS - 1), ["A", "B", "C"]);          // not for 24 hours
 assert.deepStrictEqual(after([op("a", 3)], T0 + L.OPINION_MS), ["A", "B", "C"]);     // 2 spots, one person
 assert.deepStrictEqual(after(pair, T0 + L.OPINION_MS, () => false), ["A", "B", "C"]); // no record

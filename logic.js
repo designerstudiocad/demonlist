@@ -245,15 +245,14 @@ function cleanOpinions(data, since = 0) {
 
 // Where `level` should go, or null to leave it. `latest` is player -> their newest opinion.
 // A rounded average in which the verifier counts as two people; their number is their
-// newest opinion, else what they suggested when verifying (`original`), else nothing.
+// newest opinion, else what they suggested when verifying (`original`), else where it is now.
 // A move of SMALL_MOVE spots or fewer needs two non-verifiers who want that direction.
 function opinionTarget(list, level, latest, verifier, original) {
   const now = list.indexOf(level) + 1;
   if (!now) return null;
-  const mine = latest.get(verifier) ?? original;
+  const mine = latest.get(verifier) ?? original ?? now;
   const others = [...latest].filter(([who]) => who !== verifier).map(([, n]) => n);
-  const all = mine ? [mine, mine, ...others] : others;
-  if (!all.length) return null;
+  const all = [mine, mine, ...others];
   const to = Math.min(Math.round(all.reduce((a, b) => a + b) / all.length), list.length);
   if (to === now) return null;
   const agreeing = others.filter(n => Math.sign(n - now) === Math.sign(to - now)).length;
@@ -326,6 +325,8 @@ function buildList(baseChangelog, baseNames, verifications, votes, now, opinions
       .map(o => ({ date: dateIn(o.at + OPINION_MS), at: o.at + OPINION_MS, level: o.level, sent: o.at, auto: "opinion" })),
   ].sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0));
   const changelog = [], landed = new Map();
+  // a level with no verifier number: where it sat before opinions first touched it
+  const anchors = new Map();
   for (const { auto, ...c } of events) {
     // a suggestion past the bottom of the list means "put it at the bottom"
     const follow = (level, item) => c.at > shiftFrom ? shifted(changelog, level, item) : item;
@@ -340,7 +341,11 @@ function buildList(baseChangelog, baseNames, verifications, votes, now, opinions
       opinions.filter(o => o.level === c.level && o.at <= c.sent && eligible(o.player, o.level))
         .forEach(o => latest.set(o.player, follow(c.level, o).placement));
       const v = due.find(d => d.name === c.level);
-      c.to = opinionTarget(listAt(changelog), c.level, latest, v?.player ?? verifiers[c.level], v && follow(c.level, v).placement);
+      const list = listAt(changelog);
+      // not its newest spot, or every recalculation would creep further towards the opinions
+      if (!v && !anchors.has(c.level)) anchors.set(c.level, { placement: list.indexOf(c.level) + 1, at: c.at });
+      const original = v ? follow(c.level, v) : shifted(changelog, c.level, anchors.get(c.level));
+      c.to = opinionTarget(list, c.level, latest, v?.player ?? verifiers[c.level], original.placement);
       delete c.sent;
       if (c.to === null) continue;
     }
