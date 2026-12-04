@@ -50,7 +50,7 @@ function pendingText(v, site) {
     `Attempts: ${v.attempts ? v.attempts.toLocaleString("en-US") : "-"}`,
     v.listPercent && `List percent 🔒 set by ${md(v.player)}: ${v.listPercent}%`,
     `Would place at #${projected}${below ? ` (above ${md(below)})` : " (bottom of the list)"}`,
-    `\nSuggest a placement or submit a record: ${link(`pending/${v.id}`)}`,
+    `\nSubmit a record to suggest a placement: ${link(`pending/${v.id}`)}`,
     v.video ? `Verification video: ${v.video}` : "No verification video",
   ].filter(Boolean).join("\n");
 }

@@ -205,6 +205,12 @@ const spotOf = from => L.listAt(L.buildList([...base, above], ["A", "B", "C", "N
 assert.deepStrictEqual(spotOf(0), ["N", "A", "New One", "B", "C"]);
 assert.deepStrictEqual(spotOf(Infinity), ["N", "New One", "A", "B", "C"]); // already decided: left alone
 
+// pending suggestions need a record on the level (older ones are kept)
+const counted = (records, at) => L.votesWithRecords([vote("b", 4, at)], [ver], records, T0 + 2 * H).length;
+const mineRec = { player: "b", level: "New One", at: T0 + H };
+assert.deepStrictEqual([counted([], T0 + H), counted([], T0 + 3 * H), counted([mineRec], T0 + 3 * H), counted([{ ...mineRec, at: T0 - 1 }], T0 + 3 * H)], [1, 0, 1, 0]);
+assert.strictEqual(L.badge(L.notifications("b", [ver], [], () => false).additions).red, false);
+
 // ---- notification circles
 const adds = [ver]; // verified by "ver"
 const N = (who, votes = []) => L.badge(L.notifications(who, adds, votes).additions);

@@ -477,7 +477,9 @@ function submitPage(pendingId) {
         if (!pendingNow()) throw new Error("This level isn't waiting for placement any more. Use the Submit Record page.");
         // checked as if the pending level were the only one on the list
         const problem = checkSubmission(sub, [v.name], { [v.name]: levelFromVerification(v) }, pendingRecords(v))
-          || (suggestion === undefined ? "" : checkPlacement(suggestion, LIST.length + 1));
+          || (suggestion === undefined ? ""
+            : sub.player !== player && !pendingRecords(v).some(r => r.player === player) ? "You need your own record on this level to suggest a placement. Clear it, or pick yourself as the record holder."
+            : checkPlacement(suggestion, LIST.length + 1));
         if (problem) throw new Error(problem);
         await saveRecord(sub);
         // the record is in; a failed suggestion mustn't look like a failed record
@@ -610,15 +612,16 @@ function pendingCard(v) {
   const facts = [["Level ID", v.levelId], ["Enjoyment", `${v.enjoyment}/100`], ["Attempts", v.attempts ? v.attempts.toLocaleString("en-US") : "-"], [`${v.player}'s suggestion`, `#${v.placement}`]];
   if (v.listPercent) facts.push([`List percent 🔒 set by ${v.player}`, `${v.listPercent}%`]);
   const voted = !!(player && mine);
+  const sent = pendingRecords(v).filter(r => r.player === player).sort((a, b) => b.progress - a.progress)[0];
   const voting = !player ? `<p><a href="#/signin">Sign in</a> to suggest a placement.</p>`
     : player === v.player ? `<p class="muted">You verified this level, so you already made your suggestion when you submitted it.</p>`
+    : !sent ? `${voted ? `<p>✓ You suggested <b>#${mine}</b></p>` : ""}<p class="muted">Submit a record on this level to ${voted ? "change your suggestion" : "suggest a placement"}.</p>`
     : voted && !editing.has(v.id) ? `<p>✓ You suggested <b>#${mine}</b></p>${editButton(v.id, "Edit your suggestion")}`
     : `<form class="vote" data-id="${esc(v.id)}" novalidate>
         <label>${mine ? `Your suggestion is #${mine}. Change it` : "Suggest a placement"}<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1" value="${mine ?? ""}"></label>
         <button class="btn">${mine ? "Update suggestion" : "Suggest placement"}</button>
         <p role="alert" class="warn"></p>
       </form>${voted ? editButton(v.id, "Edit your suggestion") : ""}`;
-  const sent = pendingRecords(v).filter(r => r.player === player).sort((a, b) => b.progress - a.progress)[0];
   const record = !player || player === v.player ? ""
     : `<div class="pending-record">${sent ? `<p class="muted">✓ Your ${sent.progress}% record is waiting</p>` : ""}${sent?.progress === 100 ? "" : `<a class="btn" href="#/record/${encodeURIComponent(v.id)}">Submit record</a>`}</div>`;
   return `<article class="panel center pending-card" id="card-${esc(v.id)}">
@@ -670,7 +673,7 @@ function pendingPage() {
   if (!VERIFICATIONS_ENABLED) return blockedPage("Pending List Additions", NOT_ON);
   app.innerHTML = `
     <h1 class="gd">Pending List Additions</h1>
-    <p class="panel narrow center muted">After 72 hours a level is placed automatically. Go try these levels out and suggest where you think they should go!</p>
+    <p class="panel narrow center muted">After 72 hours a level is placed automatically. Go try these levels out: with a record on one, you can suggest where you think it should go!</p>
     ${PENDING.length ? PENDING.map(pendingCard).join("") : `<p class="panel narrow center">Nothing is waiting for placement.</p>`}`;
   app.querySelectorAll("[data-copy]").forEach(b => copyButton(b, b.dataset.copy));
   wireEditButtons();
@@ -693,7 +696,7 @@ function pendingPage() {
 
 // Red with "!" = something needs you. Grey = still open, but you've done your part.
 function updateBadges() {
-  const n = notifications(player, PENDING, VOTES);
+  const n = notifications(player, PENDING, VOTES, v => pendingRecords(v).some(r => r.player === player));
   const shown = { all: badge(n.additions), additions: badge(n.additions) };
   document.querySelectorAll("[data-badge]").forEach(el => {
     const { count, red } = shown[el.dataset.badge];

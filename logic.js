@@ -223,6 +223,14 @@ function votesFor(v, votes) {
   return latest;
 }
 
+// A suggestion sent after `since` needs its sender to have a record on that pending level.
+// Records are sent at list percent or better, so any waiting record will do.
+const votesWithRecords = (votes, verifications, records, since) => votes.filter(x => {
+  if (x.at < since) return true;
+  const v = verifications.find(p => p.id === x.verification);
+  return !!v && waitingRecords(v, records).some(r => r.player === x.player);
+});
+
 // A plain average, rounded, in which the verifier counts as two people.
 // Nobody else suggesting = verifier's number.
 function placementFor(v, votes) {
@@ -286,8 +294,9 @@ const shifted = (changelog, level, item) => ({ ...item, placement: shiftSpot(cha
 // ---- Notifications ----
 // For each section: how many items are open, and how many still need this player to act.
 // Sending something counts as acting on it. Signed out, nothing is "needed".
-function notifications(player, pending, votes) {
-  const todo = player ? pending.filter(v => v.player !== player && !votesFor(v, votes).has(player)).length : 0;
+// `canAct(v)` = this player has the record a suggestion needs.
+function notifications(player, pending, votes, canAct = () => true) {
+  const todo = player ? pending.filter(v => v.player !== player && canAct(v) && !votesFor(v, votes).has(player)).length : 0;
   return { additions: { open: pending.length, todo } };
 }
 
@@ -470,5 +479,5 @@ function checkSubmission(sub, list, levels, records) {
 if (typeof module !== "undefined") {
   module.exports = { MAIN_END, EXTENDED_END, zone, minProgress, points, FACES, faceFor, listAt, positionHistory, attachVerificationVideos, canEdit, canRemove, cleanEdits, undoLevelEdits, applyEdits, checkEdit, cleanRecords, cleanRatings, ratingsFor, enjoymentFor, pointsGained, levelRecords, playerStats, checkSubmission,
     OPINION_MS, cleanOpinions, opinionTarget, shiftSpot, notifications, badge,
-    fixSuggestion, REVIEW_MS, cleanVerifications, cleanVotes, votesFor, placementFor, buildList, levelFromVerification, waitingRecords, countsWhenPlaced, checkVerification, checkPlacement, newHardest, md, milestoneText };
+    fixSuggestion, REVIEW_MS, cleanVerifications, cleanVotes, votesFor, votesWithRecords, placementFor, buildList, levelFromVerification, waitingRecords, countsWhenPlaced, checkVerification, checkPlacement, newHardest, md, milestoneText };
 }

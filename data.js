@@ -42,6 +42,8 @@ const OWN_REMOVE_ENABLED = true;
 const OPINIONS_ENABLED = true;
 // Placements decided after this moment shift sent numbers to follow the list.
 const SHIFT_FROM = 1796344651689;
+// Suggestions on pending levels sent after this moment only count with a record on the level.
+const VOTE_NEEDS_RECORD_FROM = 1796345163239;
 // Rows older than this belong to the old voting system.
 const OPINIONS_FROM = 1796343754943;
 

@@ -50,7 +50,8 @@ function applyData() {
   const [records, ratings, verifications, votes, opinions, edits] = rawData;
   RAW_OPINIONS = cleanOpinions(opinions, OPINIONS_FROM);
   VERIFICATIONS = cleanVerifications(verifications).map(v => fixSuggestion(v, v.id, SUGGESTION_FIXES));
-  RAW_VOTES = cleanVotes(votes).map(v => fixSuggestion(v, v.verification, SUGGESTION_FIXES));
+  RAW_VOTES = votesWithRecords(cleanVotes(votes), VERIFICATIONS,
+    Object.values(records).filter(Boolean), VOTE_NEEDS_RECORD_FROM).map(v => fixSuggestion(v, v.verification, SUGGESTION_FIXES));
   rebuildList(); // first: records can only attach to levels that exist
   const all = [...HAND_RECORDS, ...cleanRecords(records, LEVELS).filter(r => countsWhenPlaced(r, PLACED))];
   undoLevelEdits(LEVELS);
