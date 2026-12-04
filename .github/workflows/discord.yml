@@ -40,7 +40,6 @@ jobs:
         env:
           TEST: ${{ inputs.test }}
           DISCORD_PENDING: ${{ secrets.DISCORD_PENDING }}
-          DISCORD_CHANGES: ${{ secrets.DISCORD_CHANGES }}
           DISCORD_CHANGELOG: ${{ secrets.DISCORD_CHANGELOG }}
           DISCORD_MILESTONES: ${{ secrets.DISCORD_MILESTONES }}
           MILESTONE_NAMES: ${{ secrets.MILESTONE_NAMES }}

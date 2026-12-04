@@ -63,10 +63,6 @@ nav details > div a { display: block; }
 .locked-note { min-height: 1.5em; margin: 6px 0 0; color: #ff8a8a; font-weight: 900; font-size: .9rem; }
 .locked-note:not(:empty) { animation: flash .45s ease-in-out 3; }
 @keyframes flash { 50% { opacity: .15; } }
-.my-vote { color: #7dff3a; font-weight: 900; margin: 4px 0 0; }
-.facts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.option { background: #ffffff0f; border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
-.counter { max-width: 460px; margin: 0 auto 12px; }
 .vote-for[aria-pressed="false"] { background: linear-gradient(#5aa9ff, #1653b8); }
 .countdown { font-size: 1.3rem; color: #ffd53d; font-variant-numeric: tabular-nums; }
 .big-note { font-size: 1.15rem; }

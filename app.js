@@ -147,6 +147,14 @@ function videoDialog(name) {
   dialog.showModal();
 }
 
+const opinionHint = name => `Where you think this level belongs. It's #${LIST.indexOf(name) + 1} right now.`;
+// blank = undefined; a half-typed number reads as "", so ask the input whether it is bad
+const readOpinion = form => {
+  const input = form.elements.opinion;
+  return !input || (!input.value && !input.validity.badInput) ? undefined : input.validity.badInput ? NaN : Number(input.value);
+};
+const checkOpinion = n => validPlacement(n) && n <= LIST.length ? "" : `Placement opinion must be a whole number from 1 to ${LIST.length}.`;
+
 const removalOn = () => OWN_REMOVE_ENABLED || player === ADMIN;
 
 // "Are you sure?" box before taking a record down. Resolves true only on Yes.
@@ -168,6 +176,7 @@ function editDialog(name) {
   const dialog = document.getElementById("edit-dialog");
   const verifier = !!record.verification;
   const rating = ratingsFor(name, ratingEntries()).get(player);
+  const opinion = OPINIONS.filter(o => o.level === name && o.player === player).at(-1)?.placement;
   // why the remove button is greyed out ("" = it works)
   const locked = verifier ? "Verifier cannot remove their own record"
     : !record.id ? "This record was added by hand, so it can't be removed here"
@@ -178,6 +187,7 @@ function editDialog(name) {
       ${EDITS_ENABLED ? `<label>Attempts<input name="attempts" type="number" min="1" step="1" value="${record.attempts ?? ""}" placeholder="None"></label>` : ""}
       <label>Enjoyment 1–100<input name="enjoyment" type="number" min="1" max="100" step="1" value="${rating ?? ""}" placeholder="No rating yet" aria-describedby="edit-hint"></label>
       <p class="muted" id="edit-hint">${RATING_HINT}</p>
+      ${OPINIONS_ENABLED && LIST.includes(name) ? `<label>Placement opinion (optional)<input name="opinion" type="number" min="1" max="${LIST.length}" step="1" value="${opinion ?? ""}" placeholder="None yet"></label><p class="muted">${opinionHint(name)}</p>` : ""}
       ${EDITS_ENABLED ? `<label>${verifier ? "Verification video (YouTube link)" : "Completion video link"}<input name="video" type="url" maxlength="300" value="${esc(record.video || "")}" placeholder="https://youtu.be/…"></label>
       ${verifier ? `<p class="muted">This is the video shown on the level and in the list.</p>` : ""}` : `<p class="muted">Editing attempts and videos is being switched on soon.</p>`}
       <button class="btn">Save changes</button>
@@ -234,6 +244,9 @@ function editDialog(name) {
     error.textContent = checkEdit(next)
       || (verifier && videoChanged && next.video && !isYouTube(next.video) ? "The verification video has to be a YouTube link." : "")
       || (next.enjoyment === undefined && rating !== undefined ? "A rating can be changed but not cleared." : "");
+    const spot = readOpinion(form);
+    if (!error.textContent && spot !== undefined) error.textContent = checkOpinion(spot);
+    if (!error.textContent && spot === undefined && opinion !== undefined) error.textContent = "An opinion can be changed but not cleared.";
     if (error.textContent) return;
     save.disabled = true;
     try {
@@ -241,6 +254,7 @@ function editDialog(name) {
       if (!mine()) throw new Error("That record isn't there any more.");
       if (videoChanged || next.attempts !== (record.attempts || 0)) await saveEdit(name, next);
       if (next.enjoyment !== undefined && next.enjoyment !== rating) await saveRating(name, next.enjoyment);
+      if (spot !== undefined && spot !== opinion && LIST.includes(name)) await saveOpinion(name, spot, LIST.indexOf(name) + 1);
       await loadRecords();
       if (dialog.isConnected) route();
     } catch (err) {
@@ -422,6 +436,7 @@ function submitPage(pendingId) {
       ${ENJOYMENT_ENABLED ? `<label>Enjoyment 1–100 (optional)<input name="enjoyment" type="number" min="1" max="100" step="1" aria-describedby="rating-hint"></label><p class="muted" id="rating-hint">${RATING_HINT}</p>` : ""}
       ${canSuggest ? `<label>Suggested placement (optional)<input name="placement" type="number" min="1" max="${LIST.length + 1}" step="1" placeholder="${mine ? `Yours is #${mine}` : ""}"></label>
       <p class="muted">${mine ? `You already suggested #${mine}. Leave this blank to keep it.` : "This counts as your placement suggestion for this level."}</p>` : ""}
+      ${!locked && OPINIONS_ENABLED ? `<label>Placement opinion (optional)<input name="opinion" type="number" min="1" step="1" aria-describedby="opinion-hint"></label><p class="muted" id="opinion-hint"></p>` : ""}
       <button class="btn" id="send">Submit Record</button>
       <p id="error" role="alert"></p>
     </form>
@@ -437,6 +452,7 @@ function submitPage(pendingId) {
     if (locked) return $("need").textContent = !v.listPercent || v.listPercent === 100 ? "Needs 100%."
       : `Needs ${v.listPercent}% or better. Under 100% only counts if the level lands on the Main List.`;
     const name = form.elements.level.value;
+    if ($("opinion-hint")) $("opinion-hint").textContent = name ? opinionHint(name) : "Where you think this level belongs on the list.";
     $("need").textContent = name
       ? `Needs ${minProgress(LIST.indexOf(name) + 1, LEVELS[name].requirement)}% or better.` : "";
   };
@@ -477,7 +493,9 @@ function submitPage(pendingId) {
         popup.showModal();
         return;
       }
-      const problem = checkSubmission(sub, LIST, LEVELS, RECORDS);
+      const opinion = readOpinion(form);
+      const problem = checkSubmission(sub, LIST, LEVELS, RECORDS) || (opinion === undefined ? ""
+        : sub.player !== player ? "You can only give your own opinion. Clear it, or pick yourself as the record holder." : checkOpinion(opinion));
       if (problem) throw new Error(problem);
       const gained = pointsGained(sub, LIST, LEVELS, RECORDS);
       const hardest = sub.progress === 100 && newHardest(sub.player, sub.level, LIST, LEVELS, RECORDS);
@@ -485,10 +503,16 @@ function submitPage(pendingId) {
         enjoyment: sub.enjoyment ?? ratingsFor(sub.level, ratingEntries()).get(sub.player) };
       await saveRecord(sub);
       if (milestone) celebrate(milestone); // not awaited: the record is saved either way
+      // the record is in; a failed opinion mustn't look like a failed record
+      let note = "";
+      if (opinion !== undefined) {
+        await saveOpinion(sub.level, opinion, LIST.indexOf(sub.level) + 1).then(() => note = " Your placement opinion was sent.",
+          () => note = " Your placement opinion didn't save, so add it with Edit on the level page.");
+      }
       // saved: show it even if the re-read fails
       await loadRecords().catch(() => RECORDS.push(sub));
       if (!form.isConnected) return;
-      $("gained").textContent = `${sub.player === player ? "You" : sub.player} gained ${gained} list points!`;
+      $("gained").textContent = `${sub.player === player ? "You" : sub.player} gained ${gained} list points!${note}`;
       $("view").href = `#/level/${encodeURIComponent(sub.level)}`;
       popup.showModal();
     } catch (err) {
@@ -502,7 +526,7 @@ function submitPage(pendingId) {
   need();
 }
 
-// ---- List updates: verifications and placement changes ----
+// ---- List updates: verifications ----
 const blockedPage = (title, message) => app.innerHTML = `<h1 class="gd">${title}</h1><p class="panel narrow center">${message}</p>`;
 const NOT_ON = "Verifications aren't switched on yet.";
 
@@ -573,8 +597,7 @@ function verifyPage() {
 
 function timeLeft(deadline) {
   const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-  const days = s > REVIEW_MS / 1000 ? Math.floor(s / 86400) : 0; // only the 7-day votes need days
-  return s ? `${days ? `${days}d ` : ""}${Math.floor(s / 3600) - days * 24}h ${String(Math.floor(s / 60) % 60).padStart(2, "0")}m ${String(s % 60).padStart(2, "0")}s` : "placing now…";
+  return s ? `${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, "0")}m ${String(s % 60).padStart(2, "0")}s` : "placing now…";
 }
 
 function pendingCard(v) {
@@ -670,8 +693,8 @@ function pendingPage() {
 
 // Red with "!" = something needs you. Grey = still open, but you've done your part.
 function updateBadges() {
-  const n = notifications(player, PENDING, VOTES, OPEN_CHANGES, CHANGE_VOTES);
-  const shown = { all: badge(n.additions, n.changes), additions: badge(n.additions), changes: badge(n.changes) };
+  const n = notifications(player, PENDING, VOTES);
+  const shown = { all: badge(n.additions), additions: badge(n.additions) };
   document.querySelectorAll("[data-badge]").forEach(el => {
     const { count, red } = shown[el.dataset.badge];
     el.hidden = !count;
@@ -682,161 +705,10 @@ function updateBadges() {
   });
 }
 
-const CHANGES_OFF = "Placement changes aren't switched on yet.";
-const positionOf = name => LIST.indexOf(name) + 1;
-
-// "Easier than ___ / Harder than ___" for a level moved to `position`.
-function neighbourBoxes(level, position) {
-  const { harder, easier } = neighbours(LIST, level, position);
-  const box = (title, name, rank, none) => `<div><b>${title}</b><span>${name ? `#${rank} ${esc(name)}` : none}</span></div>`;
-  return `<div class="facts two">${box("Easier than", harder, position - 1, "Nothing: it would be the new #1")}${box("Harder than", easier, position + 1, "Nothing: it would be last")}</div>`;
-}
-
-// "" if `to` is a usable new position for the level.
-function placementProblem(level, to) {
-  if (!Number.isInteger(to) || to < 1 || to > LIST.length) return `Enter a whole number from 1 to ${LIST.length}.`;
-  return to === positionOf(level) ? `${level} is already #${to}.` : "";
-}
-
-function suggestPage() {
-  if (!CHANGES_ENABLED) return blockedPage("Suggest a Placement Change", CHANGES_OFF);
-  if (!player) return blockedPage("Suggest a Placement Change", `<a href="#/signin">Sign in</a> as your player to suggest a change.`);
-  const open = new Set(OPEN_CHANGES.map(c => c.level));
-  app.innerHTML = `
-    <h1 class="gd">Suggest a Placement Change</h1>
-    <form class="panel narrow" id="suggest-form" novalidate>
-      <label>Level<select name="level"><option value="">Pick a level…</option>${LIST.map((n, i) => open.has(n) ? "" : `<option value="${esc(n)}">#${i + 1} – ${esc(n)}</option>`).join("")}</select></label>
-      <label>New placement<input name="to" type="number" min="1" max="${LIST.length}" step="1"></label>
-      <div id="preview" aria-live="polite"></div>
-      <button class="btn" id="send" disabled>Looks right, submit suggestion</button>
-      <p id="error" role="alert" class="warn"></p>
-      <p class="muted">Levels that already have a vote open aren't listed. Vote on those in <a href="#/changes">Placement changes</a>.</p>
-    </form>
-    <dialog class="panel popup" id="popup" aria-labelledby="popup-title">
-      <h2 class="gd big" id="popup-title">Sent!</h2>
-      <p>The others have 7 days to vote on it.</p>
-      <form method="dialog"><a class="btn" href="#/changes">View placement changes</a> <button class="btn">Close</button></form>
-    </dialog>`;
-  const form = document.getElementById("suggest-form"), preview = document.getElementById("preview"),
-    send = document.getElementById("send"), error = document.getElementById("error");
-  const read = () => ({ level: form.elements.level.value, to: Number(form.elements.to.value) });
-  form.oninput = () => {
-    const { level, to } = read();
-    const problem = level && form.elements.to.value ? placementProblem(level, to) : "";
-    const ready = !!(level && form.elements.to.value && !problem);
-    error.textContent = problem;
-    preview.innerHTML = ready ? `<p class="center">Moving <b>${esc(level)}</b> from #${positionOf(level)} to #${to}. Does this make sense?</p>${neighbourBoxes(level, to)}` : "";
-    send.disabled = !ready;
-  };
-  form.onsubmit = async e => {
-    e.preventDefault();
-    const { level, to } = read();
-    if (send.disabled || !level) return;
-    send.disabled = true;
-    try {
-      await loadRecords();
-      if (OPEN_CHANGES.some(c => c.level === level)) throw new Error("That level already has a vote open.");
-      const problem = positionOf(level) ? placementProblem(level, to) : "That level is no longer on the list.";
-      if (problem) throw new Error(problem);
-      await saveChange(level, to, positionOf(level));
-      await loadRecords().catch(() => {});
-      updateBadges();
-      if (!form.isConnected) return;
-      form.reset();
-      [...form.elements.level.options].find(o => o.value === level)?.remove(); // it has a vote open now
-      preview.innerHTML = "";
-      document.getElementById("popup").showModal();
-    } catch (err) {
-      error.textContent = err instanceof TypeError ? "Couldn't connect. Check your internet and try again." : err.message;
-      send.disabled = false;
-      account();
-    }
-  };
-}
-
-function changeCard(c) {
-  const now = positionOf(c.level), deadline = c.at + CHANGE_MS;
-  const { latest, options, rejects } = tallyChange(c, CHANGE_VOTES);
-  const mine = latest.get(player);
-  const voted = mine !== undefined, open = !voted || editing.has(c.id);
-  // "suggestion" if you started this change, or the spot you're backing was your own idea
-  const firstToSuggest = CHANGE_VOTES.filter(v => v.change === c.id && v.to === mine).sort((a, b) => a.at - b.at)[0]?.player;
-  const mySuggestion = player === c.player || (mine !== c.to && mine !== REJECT && firstToSuggest === player);
-  const names = who => who.length ? who.map(esc).join(", ") : "nobody yet";
-  const voteButton = (to, label) => {
-    if (!player) return "";
-    if (!open) return mine === to ? `<p class="my-vote">✓ Your vote</p>` : "";
-    return `<button type="button" class="btn vote-for" data-id="${esc(c.id)}" data-to="${to}" aria-pressed="${mine === to}">${mine === to ? "✓ Your vote" : label}</button>`;
-  };
-  return `<article class="panel center" id="card-${esc(c.id)}">
-    <h2 class="gd"><a href="#/level/${encodeURIComponent(c.level)}">${esc(c.level)}</a></h2>
-    <p>currently <b>#${now}</b> · suggested by <b>${esc(c.player)}</b> · ${esc(new Date(c.at).toLocaleString())}</p>
-    <p>Voting ends in <b class="countdown" data-deadline="${deadline}">${timeLeft(deadline)}</b></p>
-    ${[...options].map(([to, who]) => `<div class="option">
-      <h3 class="gd">Move to #${to}</h3>
-      ${to === now ? "" : neighbourBoxes(c.level, Math.min(to, LIST.length))}
-      <p>Approved by: ${names(who)}</p>
-      ${voteButton(to, "Approve this")}
-    </div>`).join("")}
-    <div class="option">
-      <h3 class="gd">Keep it where it is</h3>
-      <p>Rejected by: ${names(rejects)}</p>
-      ${voteButton(REJECT, "Reject any change")}
-    </div>
-    ${!player ? `<p><a href="#/signin">Sign in</a> to vote.</p>` : !open ? "" : `<form class="counter" data-id="${esc(c.id)}" data-level="${esc(c.level)}" novalidate>
-        <label>Suggest a different placement<input name="to" type="number" min="1" max="${LIST.length}" step="1"></label>
-        <div class="counter-preview" aria-live="polite"></div>
-        <button class="btn" disabled>Suggest this instead</button>
-        <p role="alert" class="warn"></p>
-      </form>`}
-    ${player === c.player && open ? `<p><button type="button" class="remove" data-remove="${esc(c.id)}" data-name="${esc(c.level)}">Remove my suggestion</button></p>` : ""}
-    ${voted ? editButton(c.id, mySuggestion ? "Edit your suggestion" : "Edit your vote") : ""}
-  </article>`;
-}
-
-function changesPage() {
-  if (!CHANGES_ENABLED) return blockedPage("Placement Changes", CHANGES_OFF);
-  app.innerHTML = `
-    <h1 class="gd">Placement Changes</h1>
-    <p class="center"><a class="btn" href="#/suggest">Suggest a placement change</a></p>
-    <p class="panel narrow center muted">Voting stays open for 7 days. Approve a placement, reject the change, or suggest a different spot.</p>
-    ${OPEN_CHANGES.length ? OPEN_CHANGES.map(changeCard).join("") : `<p class="panel narrow center">No placement changes are being voted on.</p>`}`;
-  const cast = (button, showError, id, to) => act(button, showError, async () => {
-    await loadRecords();
-    if (!OPEN_CHANGES.some(c => c.id === id && c.at + CHANGE_MS > Date.now())) throw new Error("Voting on this one is over.");
-    await saveChangeVote(id, to);
-    editing.delete(id);
-  });
-  wireEditButtons();
-  app.querySelectorAll(".vote-for").forEach(b => b.onclick = () => {
-    // picking what you already have just closes editing
-    if (b.getAttribute("aria-pressed") === "true") app.querySelector(`[data-edit="${CSS.escape(b.dataset.id)}"]`)?.click();
-    else cast(b, alert, b.dataset.id, Number(b.dataset.to));
-  });
-  app.querySelectorAll(".counter").forEach(form => {
-    const { id, level } = form.dataset, button = form.querySelector("button"),
-      out = form.querySelector("[role=alert]"), preview = form.querySelector(".counter-preview");
-    form.oninput = () => {
-      const typed = form.elements.to.value, to = Number(typed);
-      const problem = typed ? placementProblem(level, to) : "";
-      out.textContent = problem;
-      preview.innerHTML = typed && !problem ? neighbourBoxes(level, to) : "";
-      button.disabled = !typed || !!problem;
-    };
-    form.onsubmit = e => {
-      e.preventDefault();
-      if (!button.disabled) cast(button, m => out.textContent = m, id, Number(form.elements.to.value));
-    };
-  });
-  app.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => {
-    if (confirm(`Remove your suggestion for ${b.dataset.name}? Its votes go with it.`)) act(b, alert, () => deleteChange(b.dataset.remove));
-  });
-}
-
-// Live countdowns, and applying a placement or vote the moment its time is up.
+// Live countdowns, and applying a placement or opinion the moment its time is up.
 function tick() {
   document.querySelectorAll("[data-deadline]").forEach(el => el.textContent = timeLeft(+el.dataset.deadline));
-  const due = PENDING.some(v => v.at + REVIEW_MS <= Date.now()) || OPEN_CHANGES.some(c => c.at + CHANGE_MS <= Date.now());
+  const due = PENDING.some(v => v.at + REVIEW_MS <= Date.now()) || NEXT_OPINION <= Date.now();
   if (!due) return;
   applyData();
   updateBadges();
@@ -909,7 +781,7 @@ function notFound() {
 }
 
 // true while redrawing would wipe something the visitor is doing
-const busy = () => !!document.querySelector("dialog[open]") || /^#\/(submit|signin|timemachine|verify|suggest)/.test(location.hash)
+const busy = () => !!document.querySelector("dialog[open]") || /^#\/(submit|signin|timemachine|verify)/.test(location.hash)
   || document.activeElement?.matches("#app input") || !!document.getElementById("form"); // a record form being filled in
 
 // Pick up what other people submitted.
@@ -932,17 +804,17 @@ function route() {
   const pages = {
     "": () => listPage(), list: () => listPage(arg),
     level: () => { let n = arg; try { n = decodeURIComponent(arg); } catch {} levelPage(n); },
-    stats: statsPage, timemachine: timeMachinePage, submit: () => submitPage(), record: () => submitPage(arg), verify: verifyPage, pending: pendingPage, suggest: suggestPage, changes: changesPage, signin: signInPage,
+    stats: statsPage, timemachine: timeMachinePage, submit: () => submitPage(), record: () => submitPage(arg), verify: verifyPage, pending: pendingPage, signin: signInPage,
   };
   (Object.hasOwn(pages, page) ? pages[page] : notFound)();
   const current = page === "list" || page === "level" ? "#/" : `#/${page}`;
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === current));
   const menu = document.getElementById("updates-menu");
   menu.open = false;
-  menu.querySelector("summary").classList.toggle("on", ["suggest", "verify", "pending", "changes", "record"].includes(page));
+  menu.querySelector("summary").classList.toggle("on", ["verify", "pending", "record"].includes(page));
   updateBadges();
   // links like #/pending/<id> (posted in Discord) jump to that card, once, when it has loaded
-  const card = ["pending", "changes"].includes(page) && arg && document.getElementById(`card-${arg}`);
+  const card = page === "pending" && arg && document.getElementById(`card-${arg}`);
   if (card && jumped !== location.hash) {
     jumped = location.hash;
     card.scrollIntoView();

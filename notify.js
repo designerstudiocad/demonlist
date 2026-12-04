@@ -8,7 +8,7 @@ const L = require("./logic.js");
 
 const SITE = "https://designerstudiocad.github.io/demonlist/";
 const CHANNELS = {
-  pending: "DISCORD_PENDING", changes: "DISCORD_CHANGES", milestones: "DISCORD_MILESTONES",
+  pending: "DISCORD_PENDING", milestones: "DISCORD_MILESTONES",
   changelog: "DISCORD_CHANGELOG", updates: "DISCORD_UPDATES",
 };
 
@@ -53,25 +53,6 @@ function pendingText(v, site) {
     `\nSuggest a placement or submit a record: ${link(`pending/${v.id}`)}`,
     v.video ? `Verification video: ${v.video}` : "No verification video",
   ].filter(Boolean).join("\n");
-}
-
-function changeText(c, site) {
-  const now = site.LIST.indexOf(c.level) + 1;
-  const { options, rejects } = L.tallyChange(c, site.CHANGE_VOTES);
-  const names = who => who.map(md).join(", ") || "nobody yet";
-  return [
-    `🔀 ${bold(c.player)} suggested moving ${bold(c.level)} to #${c.to}`,
-    `Currently #${now} · suggested ${when(c.at, "f")} · voting ends ${when(c.at + L.CHANGE_MS, "R")}`,
-    ...[...options].flatMap(([to, who]) => {
-      const { harder, easier } = L.neighbours(site.LIST, c.level, Math.min(to, site.LIST.length));
-      return [`\n__Move to #${to}__`,
-        `Easier than: ${harder ? md(harder) : "nothing, it would be the new #1"}`,
-        `Harder than: ${easier ? md(easier) : "nothing, it would be last"}`,
-        `Approved by: ${names(who)}`];
-    }),
-    `\nRejected by: ${names(rejects)}`,
-    `\nVote here: ${link(`changes/${c.id}`)}`,
-  ].join("\n");
 }
 
 // Placements before milestones existed are never celebrated.
@@ -145,15 +126,8 @@ function messages(site, state, now, names) {
     // the position is left out of timed keys, so editing older history can't repost them
     if (at >= state.since) results.push({ at, key: `log:${c.level}|${c.at ?? `${c.date}|${c.to}`}`, text: `📋 ${text}` });
   }
-  // votes that ended without moving anything
-  for (const c of site.CHANGES) {
-    const end = c.at + L.CHANGE_MS, pos = site.LIST.indexOf(c.level) + 1;
-    if (end > now || end < state.since || !pos || moved.has(`${c.level}|${end}`)) continue;
-    results.push({ at: end, key: `kept:${c.id}`, text: `📋 ${bold(c.level)} stays where it is. The vote to move it to #${c.to} ended with no change.` });
-  }
   return [
     ...site.PENDING.map(v => ({ channel: "pending", key: `pending:${v.id}`, text: pendingText(v, site) })),
-    ...site.OPEN_CHANGES.map(c => ({ channel: "changes", key: `change:${c.id}`, text: changeText(c, site) })),
     ...results.sort((a, b) => a.at - b.at).map(({ key, text }) => ({ channel: "changelog", key, text })),
     ...placementMilestones(site, state.since, names),
   ].filter(m => !state.sent.includes(m.key));
@@ -164,7 +138,7 @@ async function loadSite() {
   const code = ["data.js", "logic.js", "db.js"].map(f => fs.readFileSync(`${__dirname}/${f}`, "utf8")).join("\n");
   return new Function(`const LIST = []; // app.js makes this on the website
     ${code}
-    return loadRecords().then(() => ({ LEVELS, CHANGELOG, LIST, PENDING, PLACED, VOTES, CHANGES, CHANGE_VOTES, OPEN_CHANGES,
+    return loadRecords().then(() => ({ LEVELS, CHANGELOG, LIST, PENDING, PLACED, VOTES,
       RECORDS, RATINGS_ALL: ratingEntries() }));`)();
 }
 

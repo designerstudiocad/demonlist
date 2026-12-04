@@ -38,9 +38,10 @@ const LIST_PERCENT_ENABLED = true;
 // show, because the old database rules refuse everyone else.
 const OWN_REMOVE_ENABLED = true;
 
-// Placement changes (suggest moving a level, 7 days of voting). Publish
-// database.rules.json first, then set this to true.
-const CHANGES_ENABLED = true;
+// Placement opinions from record holders, which move levels 24 hours after being sent.
+const OPINIONS_ENABLED = true;
+// Rows older than this belong to the old voting system.
+const OPINIONS_FROM = 1796343754943;
 
 // The database doesn't let anyone edit a suggestion, so owner-approved fixes go here.
 // Each moves suggestions of `from` on one pending level to `to`, but only ones sent
@@ -236,6 +237,11 @@ const CHANGELOG = [
   { date: "2026-11-29", level: "50K", to: null },
   { date: "2026-11-29", level: "chal swap w skilazzz", to: null },
   { date: "2026-11-29", at: 1796002712598, level: "Mini Processing", to: null }, // unoriginal level
+  // the last four votes under the old placement-change system
+  { date: "2026-12-03", at: 1796343754943, level: "speedGEIST", to: 57 },
+  { date: "2026-12-03", at: 1796343754944, level: "ball cahla for xgavi", to: 58 },
+  { date: "2026-12-03", at: 1796343754945, level: "Wave Challenge 1", to: 9 },
+  { date: "2026-12-03", at: 1796343754946, level: "Skillz Challenge 1", to: 8 },
 ];
 
 // Records submitted on the site are saved in the database, not here. This is only for

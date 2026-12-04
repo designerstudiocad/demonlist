@@ -165,51 +165,36 @@ assert.deepStrictEqual(["holder", "sender", "KingPenguin108", "other", null].map
 assert.ok(!L.canRemove({ player: "holder" }, "holder")); // hand-added: no id
 assert.strictEqual(L.cleanRecords({ a: { ...rows.ok, by: "z" } }, levels)[0].by, "z");
 
-// ---- placement changes
-const chg = { id: "c1", level: "B", player: "s", to: 45, from: 40, at: T0 };
-const cv = (player, to, at = T0 + H, change = "c1") => ({ change, player, to, at });
-const D = votes => L.decideChange(chg, votes);
-assert.strictEqual(D([]), 45);                                          // only the suggester: 1 approve, 0 reject
-assert.strictEqual(D([cv("a", L.REJECT)]), null);                        // 1-1 is not "more approved"
-assert.strictEqual(D([cv("a", 45), cv("b", L.REJECT)]), 45);
-assert.strictEqual(D([cv("a", L.REJECT), cv("b", L.REJECT), cv("c", 45)]), null);
-assert.strictEqual(D([cv("a", 43)]), 44);                                // the group's example
-assert.strictEqual(D([cv("a", 43), cv("b", 43)]), 43);                   // more approvals wins
-assert.strictEqual(D([cv("a", 43), cv("b", 45)]), 45);
-assert.strictEqual(D([cv("a", 42)]), 44);                                // 43.5 rounds up
-assert.strictEqual(D([cv("a", 43), cv("b", L.REJECT)]), 44);             // two for a move, one against
-assert.strictEqual(D([cv("a", L.REJECT), cv("a", 45, T0 + 2 * H), cv("b", L.REJECT)]), 45); // latest vote
-assert.strictEqual(D([cv("s", L.REJECT)]), null);                        // the suggester may change their mind
-assert.strictEqual(D([cv("a", L.REJECT, T0 + L.CHANGE_MS), cv("b", L.REJECT, T0 + H, "other")]), 45); // late / unrelated
-assert.deepStrictEqual([...L.tallyChange(chg, [cv("a", 43), cv("a", 45, T0 + 2 * H)]).options.keys()], [45, 43]); // stays listed
-assert.deepStrictEqual(L.neighbours(["A", "B", "C", "D"], "B", 3), { harder: "C", easier: "D" });
-assert.deepStrictEqual(L.neighbours(["A", "B", "C", "D"], "B", 1), { harder: null, easier: "A" });
-assert.deepStrictEqual(L.neighbours(["A", "B", "C", "D"], "B", 4), { harder: "D", easier: null });
-const move = { ...chg, level: "A", from: 1, to: 3 };
-let moved = L.buildList(base, ["A", "B", "C"], [], [], T0 + L.CHANGE_MS - 1, [move], []);
-assert.deepStrictEqual([L.listAt(moved.changelog), moved.openChanges.length], [["A", "B", "C"], 1]);
-moved = L.buildList(base, ["A", "B", "C"], [], [], T0 + L.CHANGE_MS, [move], []);
-assert.deepStrictEqual([L.listAt(moved.changelog), moved.openChanges.length], [["B", "C", "A"], 0]);
-assert.strictEqual(L.positionHistory(moved.changelog, "A").at(-1).cause, "moved");
-assert.deepStrictEqual(L.listAt(L.buildList(base, ["A", "B", "C"], [], [], T0 + L.CHANGE_MS, [move], [cv("a", L.REJECT)]).changelog), ["A", "B", "C"]);
-assert.deepStrictEqual(L.listAt(L.buildList(base, ["A", "B", "C"], [], [], T0 + L.CHANGE_MS, [{ ...move, level: "gone" }], []).changelog), ["A", "B", "C"]);
-assert.deepStrictEqual(L.cleanChanges({ ok: move, bad: { ...move, to: 0 } }).map(c => c.id), ["ok"]);
-assert.strictEqual(L.cleanChangeVotes({ a: cv("a", 0), b: cv("b", -1), c: cv("c", "3") }).length, 1);
+// ---- placement opinions
+const spots = Array.from({ length: 50 }, (_, i) => i === 37 ? "X" : `L${i + 1}`); // X is #38
+const target = (ops, original) => L.opinionTarget(spots, "X", new Map(Object.entries(ops)), "v", original);
+assert.strictEqual(target({ a: 33 }, 38), null);               // the group's example: 36, only one person
+assert.strictEqual(target({ a: 33, b: 33 }, 38), 36);          // two agree, so a small move is fine
+assert.strictEqual(target({ a: 33, b: 43 }, 38), null);        // they pull opposite ways
+assert.strictEqual(target({ a: 20 }, 38), 32);                 // big enough on one person's word
+assert.strictEqual(target({ a: 20 }), 20);                     // verifier never gave a number
+assert.strictEqual(target({ a: 35 }), null);                   // 3 spots, one person
+assert.strictEqual(target({ a: 34 }), 34);                     // 4 spots
+assert.strictEqual(target({ a: 20, v: 20 }, 38), 20);          // verifier's newest beats their original
+assert.strictEqual(target({ a: 500 }), 50);                    // past the end = bottom
+assert.strictEqual(target({}, 38), null);
+assert.strictEqual(L.opinionTarget(spots, "gone", new Map([["a", 1]]), "v"), null);
+const op = (player, placement, at = T0, level = "A") => ({ player, placement, at, level });
+const after = (ops, now, ok) => L.listAt(L.buildList(base, ["A", "B", "C"], [], [], now, ops, ok).changelog);
+const pair = [op("a", 3), op("b", 3)];
+assert.deepStrictEqual(after(pair, T0 + L.OPINION_MS), ["B", "C", "A"]);
+assert.deepStrictEqual(after(pair, T0 + L.OPINION_MS - 1), ["A", "B", "C"]);          // not for 24 hours
+assert.deepStrictEqual(after([op("a", 3)], T0 + L.OPINION_MS), ["A", "B", "C"]);     // 2 spots, one person
+assert.deepStrictEqual(after(pair, T0 + L.OPINION_MS, () => false), ["A", "B", "C"]); // no record
+assert.deepStrictEqual(L.cleanOpinions({ ok: { level: "A", player: "p", to: 2, at: 10 }, old: { level: "A", player: "p", to: 2, at: 4 }, bad: { level: "A", player: "p", to: 0, at: 10 } }, 5), [{ level: "A", player: "p", placement: 2, at: 10 }]);
 
 // ---- notification circles
 const adds = [ver]; // verified by "ver"
-const N = (who, votes = [], open = [chg], cvotes = []) => L.notifications(who, adds, votes, open, cvotes);
-assert.deepStrictEqual(L.badge(N("b", [], []).additions, N("b", [], []).changes), { count: 1, red: true });   // new verification
-assert.deepStrictEqual(L.badge(N("ver", [], []).additions), { count: 1, red: false });                       // the verifier has acted
-assert.deepStrictEqual(L.badge(N("b", [vote("b", 4)], []).additions), { count: 1, red: false });             // voted: grey
-let n = N("b", [vote("b", 4)]);                        // the group's example: addition done, change still needed
-assert.deepStrictEqual([L.badge(n.additions, n.changes), L.badge(n.additions), L.badge(n.changes)],
-  [{ count: 1, red: true }, { count: 1, red: false }, { count: 1, red: true }]);
-n = N("b", [vote("b", 4)], [chg], [cv("b", 0)]);
-assert.deepStrictEqual(L.badge(n.additions, n.changes), { count: 2, red: false });                           // all done: grey sum
-assert.deepStrictEqual(L.badge(N("b").additions, N("b").changes), { count: 2, red: true });
-assert.strictEqual(N("s").changes.todo, 0);                                                                  // suggester has acted
-assert.deepStrictEqual(L.badge(N(null).additions, N(null).changes), { count: 2, red: false });               // signed out
+const N = (who, votes = []) => L.badge(L.notifications(who, adds, votes).additions);
+assert.deepStrictEqual(N("b"), { count: 1, red: true });                    // new verification
+assert.deepStrictEqual(N("ver"), { count: 1, red: false });                 // the verifier has acted
+assert.deepStrictEqual(N("b", [vote("b", 4)]), { count: 1, red: false });   // voted: grey
+assert.deepStrictEqual(N(null), { count: 1, red: false });                  // signed out
 
 const fixes = [{ verification: "v1", from: 60, to: 59, before: 100 }];
 const fixed60 = (item, id = "v1") => L.fixSuggestion({ placement: 60, at: 50, ...item }, id, fixes).placement;
@@ -262,12 +247,11 @@ assert.strictEqual(N2.describeMove(hundred, insert(hundred, "L20", 1), "L20"), "
 assert.strictEqual(N2.describeMove(hundred, insert(hundred, "L60", 50), "L60"), "**L60** has been raised from #60 to #50, above **L50** and below **L49**. This pushes **L50** into the Extended List.");
 assert.ok(N2.describeMove(hundred, insert(hundred, "L2", 3), "L2").startsWith("**L2** has been lowered from #2 to #3, above **L4** and below **L3**."));
 assert.strictEqual(N2.describeMove(hundred, hundred, "L2"), null);
-const site = { LEVELS: {}, LIST: ["B", "A"], PLACED: [], PENDING: [], VOTES: [], OPEN_CHANGES: [], CHANGE_VOTES: [],
-  CHANGELOG: [{ date: "1969-01-01", level: "A", to: 1 }, { date: "2030-01-01", at: 5000, level: "B", to: 1 }],
-  CHANGES: [{ id: "c", level: "A", to: 1, at: 6000 - L.CHANGE_MS }] };
+const site = { LEVELS: {}, LIST: ["B", "A"], PLACED: [], PENDING: [], VOTES: [],
+  CHANGELOG: [{ date: "1969-01-01", level: "A", to: 1 }, { date: "2030-01-01", at: 5000, level: "B", to: 1 }] };
 const posts = sent => N2.messages(site, { since: 1000, sent }, 10000);
-assert.deepStrictEqual(posts([]).map(m => m.key), ["log:B|5000", "kept:c"]); // nothing from before the bot
-assert.deepStrictEqual(posts(["log:B|5000", "kept:c"]), []);
+assert.deepStrictEqual(posts([]).map(m => m.key), ["log:B|5000"]); // nothing from before the bot
+assert.deepStrictEqual(posts(["log:B|5000"]), []);
 // at 9 PM Pacific, everything since the last 9 PM goes out together, once
 const ups = [["1", "2026-11-30T23:30:00-08:00", "a"], ["2", "2026-12-01T20:59:00-08:00", "b"], ["3", "2026-12-01T21:30:00-08:00", "c"]]
   .map(([id, at, text]) => ({ id, at, text }));

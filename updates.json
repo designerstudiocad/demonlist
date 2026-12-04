@@ -19,5 +19,6 @@
   {"id": "2026-11-30-3", "at": "2026-11-30T12:00:00-08:00", "text": "Submit records for pending levels, with an optional placement suggestion"},
   {"id": "2026-11-30-4", "at": "2026-11-30T12:00:00-08:00", "text": "Discord logs for pending additions, placement changes, final results and website updates"},
   {"id": "2026-11-30-5", "at": "2026-11-30T12:00:00-08:00", "text": "Links from Discord jump straight to each vote"},
-  {"id": "2026-11-30-6", "at": "2026-11-30T20:34:21-08:00", "text": "New Milestones channel in Discord that celebrates a player's new hardest completion"}
+  {"id": "2026-11-30-6", "at": "2026-11-30T20:34:21-08:00", "text": "New Milestones channel in Discord that celebrates a player's new hardest completion"},
+  {"id": "2026-12-03-1", "at": "2026-12-03T16:24:14-08:00", "text": "Placement changes are gone: once you have a record on a level, you can give your opinion on its placement when you submit it, and the list adjusts itself"}
 ]
