@@ -675,6 +675,7 @@ function pendingPage() {
     <h1 class="gd">Pending List Additions</h1>
     <p class="panel narrow center muted">After 72 hours a level is placed automatically. Go try these levels out: with a record on one, you can suggest where you think it should go!</p>
     ${PENDING.length ? PENDING.map(pendingCard).join("") : `<p class="panel narrow center">Nothing is waiting for placement.</p>`}`;
+  if (player) store.set(seenKey(), JSON.stringify(PENDING.map(v => v.id))); // opened: no longer new
   app.querySelectorAll("[data-copy]").forEach(b => copyButton(b, b.dataset.copy));
   wireEditButtons();
   app.querySelectorAll(".vote").forEach(form => form.onsubmit = e => {
@@ -694,16 +695,20 @@ function pendingPage() {
   });
 }
 
-// Red with "!" = something needs you. Grey = still open, but you've done your part.
+// ponytail: "seen" is remembered per browser, not synced between devices.
+const seenKey = () => `seen:${player}`;
+const seenPending = () => { try { return JSON.parse(store.get(seenKey())) || []; } catch { return []; } };
+
+// Red with "!" = a pending level you haven't looked at. Grey = just how many are open.
 function updateBadges() {
-  const n = notifications(player, PENDING, VOTES, v => pendingRecords(v).some(r => r.player === player));
+  const n = notifications(player, PENDING, seenPending());
   const shown = { all: badge(n.additions), additions: badge(n.additions) };
   document.querySelectorAll("[data-badge]").forEach(el => {
     const { count, red } = shown[el.dataset.badge];
     el.hidden = !count;
     el.classList.toggle("done", !red);
     el.innerHTML = `${count}${red ? `<img src="icons/exMark_001.png" alt="">` : ""}`;
-    el.title = red ? `${count} need${count === 1 ? "s" : ""} your action` : `${count} pending${player ? ", nothing for you to do" : ""}`;
+    el.title = red ? `${count} new pending level${count === 1 ? "" : "s"}` : `${count} pending`;
     el.setAttribute("aria-label", el.title);
   });
 }

@@ -209,15 +209,14 @@ assert.deepStrictEqual(spotOf(Infinity), ["N", "New One", "A", "B", "C"]); // al
 const counted = (records, at) => L.votesWithRecords([vote("b", 4, at)], [ver], records, T0 + 2 * H).length;
 const mineRec = { player: "b", level: "New One", at: T0 + H };
 assert.deepStrictEqual([counted([], T0 + H), counted([], T0 + 3 * H), counted([mineRec], T0 + 3 * H), counted([{ ...mineRec, at: T0 - 1 }], T0 + 3 * H)], [1, 0, 1, 0]);
-assert.strictEqual(L.badge(L.notifications("b", [ver], [], () => false).additions).red, false);
 
 // ---- notification circles
 const adds = [ver]; // verified by "ver"
-const N = (who, votes = []) => L.badge(L.notifications(who, adds, votes).additions);
-assert.deepStrictEqual(N("b"), { count: 1, red: true });                    // new verification
-assert.deepStrictEqual(N("ver"), { count: 1, red: false });                 // the verifier has acted
-assert.deepStrictEqual(N("b", [vote("b", 4)]), { count: 1, red: false });   // voted: grey
-assert.deepStrictEqual(N(null), { count: 1, red: false });                  // signed out
+const N = (who, seen = []) => L.badge(L.notifications(who, adds, seen).additions);
+assert.deepStrictEqual(N("b"), { count: 1, red: true });          // new, never opened
+assert.deepStrictEqual(N("b", ["v1"]), { count: 1, red: false }); // opened: grey
+assert.deepStrictEqual(N("ver"), { count: 1, red: false });       // their own
+assert.deepStrictEqual(N(null), { count: 1, red: false });        // signed out
 
 const fixes = [{ verification: "v1", from: 60, to: 59, before: 100 }];
 const fixed60 = (item, id = "v1") => L.fixSuggestion({ placement: 60, at: 50, ...item }, id, fixes).placement;

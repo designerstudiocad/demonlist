@@ -292,15 +292,14 @@ function shiftSpot(changelog, level, n, since) {
 const shifted = (changelog, level, item) => ({ ...item, placement: shiftSpot(changelog, level, item.placement, item.at) });
 
 // ---- Notifications ----
-// For each section: how many items are open, and how many still need this player to act.
-// Sending something counts as acting on it. Signed out, nothing is "needed".
-// `canAct(v)` = this player has the record a suggestion needs.
-function notifications(player, pending, votes, canAct = () => true) {
-  const todo = player ? pending.filter(v => v.player !== player && canAct(v) && !votesFor(v, votes).has(player)).length : 0;
+// For each section: how many items are open, and how many this player hasn't looked at yet.
+// `seen` is the ids they have; their own verifications are never new. Signed out, nothing is.
+function notifications(player, pending, seen) {
+  const todo = player ? pending.filter(v => v.player !== player && !seen.includes(v.id)).length : 0;
   return { additions: { open: pending.length, todo } };
 }
 
-// Red with the number needing action wins; otherwise grey with the number still open.
+// Red with the number of new ones wins; otherwise grey with the number still open.
 const badge = (...sections) => {
   const todo = sections.reduce((n, s) => n + s.todo, 0);
   return todo ? { count: todo, red: true } : { count: sections.reduce((n, s) => n + s.open, 0), red: false };

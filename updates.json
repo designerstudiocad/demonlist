@@ -22,5 +22,6 @@
   {"id": "2026-11-30-6", "at": "2026-11-30T20:34:21-08:00", "text": "New Milestones channel in Discord that celebrates a player's new hardest completion"},
   {"id": "2026-12-03-1", "at": "2026-12-03T16:24:14-08:00", "text": "Placement changes are gone: once you have a record on a level, you can give your opinion on its placement when you submit it, and the list adjusts itself"},
   {"id": "2026-12-03-2", "at": "2026-12-03T16:37:31-08:00", "text": "Suggested placements and opinions that are still waiting now move along with the list, so they keep meaning the same spot"},
-  {"id": "2026-12-03-3", "at": "2026-12-03T16:46:03-08:00", "text": "Suggesting a placement for a pending level now needs a record on it"}
+  {"id": "2026-12-03-3", "at": "2026-12-03T16:46:03-08:00", "text": "Suggesting a placement for a pending level now needs a record on it"},
+  {"id": "2026-12-03-4", "at": "2026-12-03T16:52:35-08:00", "text": "The red notification now means there is a new pending level you have not looked at"}
 ]
