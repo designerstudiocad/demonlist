@@ -188,6 +188,10 @@ assert.deepStrictEqual(after([op("a", 3)], T0 + L.OPINION_MS), ["A", "B", "C"]);
 assert.deepStrictEqual(after(pair, T0 + L.OPINION_MS, () => false), ["A", "B", "C"]); // no record
 assert.deepStrictEqual(L.cleanOpinions({ ok: { level: "A", player: "p", to: 2, at: 10 }, old: { level: "A", player: "p", to: 2, at: 4 }, bad: { level: "A", player: "p", to: 0, at: 10 } }, 5), [{ level: "A", player: "p", placement: 2, at: 10 }]);
 
+// editing an opinion before it applies replaces it and restarts the 24 hours
+const redone = [op("a", 3), op("b", 3), op("a", 1, T0 + 1000), op("b", 1, T0 + 1000)];
+assert.deepStrictEqual(after(redone, T0 + 2 * L.OPINION_MS), ["A", "B", "C"]);
+
 // numbers follow the list: "below cahla, above walk" survives a level moving above them
 const order = ["x", "y", "cahla", "walk", "B"];
 const was = order.map((level, i) => ({ date: "2026-01-01", at: 1, level, to: i + 1 }));

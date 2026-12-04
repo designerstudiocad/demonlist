@@ -325,11 +325,13 @@ function buildList(baseChangelog, baseNames, verifications, votes, now, opinions
     taken.add(v.name.toLowerCase());
     (v.at + REVIEW_MS <= now ? due : pending).push(v);
   }
+  // an opinion changed before it took effect never counts: the new one starts its own 24 hours
+  const standing = opinions.filter(o => !opinions.some(p => p.player === o.player && p.level === o.level && p.at > o.at && p.at < o.at + OPINION_MS));
   // Oldest first by date, then time. Hand-written lines without `at` count as the start of their day.
   const events = [
     ...baseChangelog,
     ...due.map(v => ({ date: dateIn(v.at + REVIEW_MS), at: v.at + REVIEW_MS, level: v.name, auto: "add" })),
-    ...opinions.filter(o => o.at + OPINION_MS <= now && eligible(o.player, o.level))
+    ...standing.filter(o => o.at + OPINION_MS <= now && eligible(o.player, o.level))
       .map(o => ({ date: dateIn(o.at + OPINION_MS), at: o.at + OPINION_MS, level: o.level, sent: o.at, auto: "opinion" })),
   ].sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0));
   const changelog = [], landed = new Map();
@@ -346,7 +348,7 @@ function buildList(baseChangelog, baseNames, verifications, votes, now, opinions
     } else if (auto === "opinion") {
       const latest = new Map();
       // only opinions that have waited their full time too
-      opinions.filter(o => o.level === c.level && o.at <= c.sent && eligible(o.player, o.level))
+      standing.filter(o => o.level === c.level && o.at <= c.sent && eligible(o.player, o.level))
         .forEach(o => latest.set(o.player, follow(c.level, o).placement));
       const v = due.find(d => d.name === c.level);
       const list = listAt(changelog);
