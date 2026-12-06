@@ -278,6 +278,12 @@ const site = { LEVELS: {}, LIST: ["B", "A"], PLACED: [], PENDING: [], VOTES: [],
 const posts = sent => N2.messages(site, { since: 1000, sent }, 10000);
 assert.deepStrictEqual(posts([]).map(m => m.key), ["log:B|5000"]); // nothing from before the bot
 assert.deepStrictEqual(posts(["log:B|5000"]), []);
+// a reminder 12 hours before a pending level places, once
+const pv2 = { id: "x", name: "P", player: "v", at: 0, levelId: "1", enjoyment: 50 };
+const remind = (now, sent = ["log:B|5000", "pending:x"]) => N2.messages({ ...site, PENDING: [pv2] }, { since: 1000, sent }, now).map(m => m.key);
+assert.deepStrictEqual(remind(L.REVIEW_MS - 13 * 3600e3), []);
+assert.deepStrictEqual(remind(L.REVIEW_MS - 12 * 3600e3), ["reminder:x"]);
+assert.deepStrictEqual(remind(L.REVIEW_MS - 3600e3, ["log:B|5000", "pending:x", "reminder:x"]), []);
 // at 9 PM Pacific, everything since the last 9 PM goes out together, once
 const ups = [["1", "2026-11-30T23:30:00-08:00", "a"], ["2", "2026-12-01T20:59:00-08:00", "b"], ["3", "2026-12-01T21:30:00-08:00", "c"]]
   .map(([id, at, text]) => ({ id, at, text }));

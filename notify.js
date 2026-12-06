@@ -39,9 +39,14 @@ function describeMove(before, after, name, requirement) {
   return text;
 }
 
-function pendingText(v, site) {
+// "Would place at #12 (above X)" for a pending level, as the votes stand now
+function wouldPlace(v, site) {
   const projected = Math.min(L.placementFor(v, site.VOTES), site.LIST.length + 1);
   const below = site.LIST[projected - 1];
+  return `Would place at #${projected}${below ? ` (above ${md(below)})` : " (bottom of the list)"}`;
+}
+
+function pendingText(v, site) {
   return [
     `🆕 ${bold(v.name)} has been verified by ${bold(v.player)}!`,
     `Sent ${when(v.at, "f")} · places ${when(v.at + L.REVIEW_MS, "R")}`,
@@ -49,11 +54,18 @@ function pendingText(v, site) {
     `Enjoyment: ${v.enjoyment}/100`,
     `Attempts: ${v.attempts ? v.attempts.toLocaleString("en-US") : "-"}`,
     v.listPercent && `List percent 🔒 set by ${md(v.player)}: ${v.listPercent}%`,
-    `Would place at #${projected}${below ? ` (above ${md(below)})` : " (bottom of the list)"}`,
+    wouldPlace(v, site),
     `\nSubmit a record to suggest a placement: ${link(`pending/${v.id}`)}`,
     v.video ? `Verification video: ${v.video}` : "No verification video",
   ].filter(Boolean).join("\n");
 }
+
+const REMIND_MS = 12 * 60 * 60 * 1000; // reminder this long before a pending level places
+const reminderText = (v, site) => [
+  `⏰ ${bold(v.name)} places ${when(v.at + L.REVIEW_MS, "R")}!`,
+  `Play it and submit a record to vote on its placement: ${link(`pending/${v.id}`)}`,
+  wouldPlace(v, site),
+].join("\n");
 
 // Placements before milestones existed are never celebrated.
 const MILESTONES_FROM = Date.parse("2026-11-30T20:30:00-08:00");
@@ -128,6 +140,8 @@ function messages(site, state, now, names) {
   }
   return [
     ...site.PENDING.map(v => ({ channel: "pending", key: `pending:${v.id}`, text: pendingText(v, site) })),
+    ...site.PENDING.filter(v => now >= v.at + L.REVIEW_MS - REMIND_MS)
+      .map(v => ({ channel: "pending", key: `reminder:${v.id}`, text: reminderText(v, site) })),
     ...results.sort((a, b) => a.at - b.at).map(({ key, text }) => ({ channel: "changelog", key, text })),
     ...placementMilestones(site, state.since, names),
   ].filter(m => !state.sent.includes(m.key));
