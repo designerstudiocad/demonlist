@@ -125,7 +125,7 @@ const LEVELS = {
   "wave": level("IGotSkillz", { id: "61434027" }),
   "JA": level("Beastness09"),
   "Waver Gamer 3": level("Beastness09", { id: "87646902" }),
-  "Spider Challenge": level("IGotSkillz"),
+  "Spider Challenge": level("IGotSkillz", { id: "58870451" }),
   "EVW impossible": level("Beastness09", { id: "85596922" }),
   "owie": level("Beastness09", { id: "84455753" }),
   "Mini Processing": level("Beastness09"),
