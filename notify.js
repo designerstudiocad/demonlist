@@ -101,10 +101,14 @@ const DAY = 24 * 60 * 60 * 1000;
 const GAP = { points: 10 * DAY, done: 30 * DAY };
 const LISTS = { main: "Main List", extended: "Extended List", all: "entire list" };
 
-function standings(site) {
+function standings(site, now) {
   const have = new Map(); // key -> text
   for (const p of L.playerStats(site.LIST, site.LEVELS, site.RECORDS)) {
-    for (let k = 1000; k <= p.score; k += 1000) have.set(`points|${p.name}|${k}`, { player: p.name, k, score: p.score });
+    // the record that took them over, if their newest one did (not a list move)
+    const last = site.LIST.flatMap((name, i) => L.levelRecords(name, site.LEVELS, site.RECORDS)
+      .filter(r => r.player === p.name && r.at).map(r => ({ r, pos: i + 1 }))).sort((a, b) => b.r.at - a.r.at)[0];
+    const before = last ? p.score - L.points(last.pos, last.r.progress, site.LEVELS[last.r.level].requirement) : p.score;
+    for (let k = 1000; k <= p.score; k += 1000) have.set(`points|${p.name}|${k}`, { player: p.name, k, score: p.score, by: before < k ? last.r : null });
   }
   const live = site.LIST.slice(0, L.EXTENDED_END).map((name, i) => ({ name, pos: i + 1 })).filter(l => !site.LEVELS[l.name].impossible);
   const groups = { main: live.filter(l => l.pos <= L.MAIN_END), extended: live.filter(l => l.pos > L.MAIN_END), all: live };
@@ -112,14 +116,18 @@ function standings(site) {
   for (const l of live) beat.set(l.name, new Set(L.levelRecords(l.name, site.LEVELS, site.RECORDS).filter(r => r.progress === 100).map(r => r.player)));
   for (const player of new Set(site.RECORDS.map(r => r.player))) {
     for (const [list, levels] of Object.entries(groups)) {
-      if (levels.length && levels.every(l => beat.get(l.name).has(player))) have.set(`done|${player}|${list}`, { player, list, levels });
+      if (!levels.length || !levels.every(l => beat.get(l.name).has(player))) continue;
+      // the level that finished it: their newest one there, if it's from the last day (not a list move)
+      const newest = levels.flatMap(l => L.levelRecords(l.name, site.LEVELS, site.RECORDS).filter(r => r.player === player && r.progress === 100 && r.at))
+        .sort((a, b) => b.at - a.at)[0];
+      have.set(`done|${player}|${list}`, { player, list, levels, by: newest && now - newest.at < DAY ? newest : null });
     }
   }
   return have;
 }
 
 function standingMilestones(site, state, now, names) {
-  const have = standings(site);
+  const have = standings(site, now);
   if (!state.held) { // first run: what people already have isn't news
     state.held = Object.fromEntries([...have.keys()].map(k => [k, 0]));
     return [];
@@ -140,8 +148,8 @@ function standingMilestones(site, state, now, names) {
   return [...best.values()].map(keys => {
     const top = keys.reduce((a, b) => have.get(b).k > have.get(a).k || have.get(b).list === "all" ? b : a);
     const m = have.get(top);
-    const text = m.k ? [`🏆 ${who(m.player)} passed **${m.k.toLocaleString("en-US")} list points**!`, "", `Total: ${m.score.toLocaleString("en-US")} points`, link("stats")]
-      : [`🏆 ${who(m.player)} has beaten every level on the **${LISTS[m.list]}**!`, "",
+    const text = m.k ? [`🏆 ${who(m.player)} passed **${m.k.toLocaleString("en-US")} list points**${!m.by ? "" : m.by.progress === 100 ? ` with their completion of ${bold(m.by.level)}` : ` with their ${m.by.progress}% on ${bold(m.by.level)}`}!`, "", `Total: ${m.score.toLocaleString("en-US")} points`, link("stats")]
+      : [`🏆 ${who(m.player)} has beaten every level on the **${LISTS[m.list]}**${m.by ? ` with their completion of ${bold(m.by.level)}` : ""}!`, "",
         `That's all ${m.levels.length} levels from #${m.levels[0].pos} to #${m.levels.at(-1).pos}.`];
     return { channel: "milestones", key: `${top}@${now}`, hold: keys, text: text.join("\n") };
   });

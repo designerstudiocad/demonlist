@@ -316,6 +316,16 @@ assert.strictEqual(N2.updateDigests([{ id: "s", at: "2027-06-01T20:30:00-07:00",
   assert.deepStrictEqual(run(st(all), 6 + 64 * day), []); // back after 8 days
   assert.deepStrictEqual(run(st(all.slice(0, 1)), 7 + 64 * day), []);
   assert.deepStrictEqual(run(st(all), 8 + 75 * day), ["points|p|6000"]); // back after 11 days
+  // the level that finished a list, if it's from the last day
+  const fin = at => N2.standingMilestones({ LEVELS: lv, LIST: all.slice(0, 50), RECORDS: all.slice(0, 50).map((level, i) => ({ player: "p", level, progress: 100, at: i === 7 ? at : 1 })) },
+    { held: {} }, 2 * day, {}).find(m => m.key.startsWith("done|p|all")).text.split("\n")[0];
+  assert.strictEqual(fin(1.5 * day), "🏆 **p** has beaten every level on the **entire list** with their completion of **S8**!");
+  assert.strictEqual(fin(0.5 * day), "🏆 **p** has beaten every level on the **entire list**!"); // old record: a list move finished it
+  // which record took them over
+  const over = recs => N2.standingMilestones({ LEVELS: lv, LIST: all, RECORDS: recs }, { held: {} }, 0, {}).find(m => m.key.startsWith("points|p|1000")).text.split("\n")[0];
+  const rec = (level, progress, at) => ({ player: "p", level, progress, at });
+  assert.strictEqual(over([rec("S1", 100, 1), rec("S2", 100, 1), rec("S3", 100, 1), rec("S4", 100, 1), rec("S5", 100, 2)]), "🏆 **p** passed **1,000 list points** with their completion of **S5**!");
+  assert.strictEqual(over([1, 2, 3, 4, 5, 6].map(i => rec(`S${i}`, 100, i === 6 ? 2 : 1))), "🏆 **p** passed **1,000 list points**!"); // already over without the newest one: a list move did it
 }
 
 // ---- milestones
