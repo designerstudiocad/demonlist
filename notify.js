@@ -197,22 +197,25 @@ function messages(site, state, now, names) {
     if (!text) continue;
     if (c.at) moved.add(`${c.level}|${c.at}`);
     // the position is left out of timed keys, so editing older history can't repost them
-    if (at >= state.since) results.push({ at, level: c.level, key: `log:${c.level}|${c.at ?? `${c.date}|${c.to}`}`, text: `📋 ${text}` });
+    if (at >= state.since) results.push({ at, level: c.level, to: c.to, key: `log:${c.level}|${c.at ?? `${c.date}|${c.to}`}`, text: `📋 ${text}` });
   }
-  // A change dated before news already posted rewrote history (a rule changed). Say where the
-  // level was last shown and where it is now, once per level, instead of the old history.
+  // History was rewritten (a rule changed) if a change is dated before news already posted, or
+  // a posted change now lands somewhere else. Say where the level was last shown and where it
+  // is now, once per level, instead of the old history.
   const lastPosted = Math.max(0, ...results.filter(m => state.sent.includes(m.key)).map(m => m.at));
-  const late = state.list ? results.filter(m => m.at < lastPosted && !state.sent.includes(m.key)) : [];
+  const tos = state.tos || {}, sent = m => state.sent.includes(m.key);
+  const late = state.list ? results.filter(m => sent(m) ? m.key in tos && tos[m.key] !== m.to : m.at < lastPosted) : [];
   for (const level of new Set(late.map(m => m.level))) {
     const mine = late.filter(m => m.level === level), text = describeMove(state.list, site.LIST, level, site.LEVELS[level]?.requirement);
-    results.splice(results.indexOf(mine[0]), 1, { ...mine.at(-1), keys: mine.map(m => m.key), text: text && `📋 ${text}` });
+    results.splice(results.indexOf(mine[0]), 1, { ...mine.at(-1), key: `late:${level}@${now}`, keys: mine.map(m => m.key),
+      tos: Object.fromEntries(mine.map(m => [m.key, m.to])), text: text && `📋 ${text}` });
     mine.slice(1).forEach(m => results.splice(results.indexOf(m), 1));
   }
   return [
     ...site.PENDING.map(v => ({ channel: "pending", key: `pending:${v.id}`, text: pendingText(v, site) })),
     ...site.PENDING.filter(v => now >= v.at + L.REVIEW_MS - REMIND_MS)
       .map(v => ({ channel: "pending", key: `reminder:${v.id}`, text: reminderText(v, site) })),
-    ...results.sort((a, b) => a.at - b.at).map(({ key, keys, text }) => ({ channel: "changelog", key, keys, text })),
+    ...results.sort((a, b) => a.at - b.at).map(({ key, keys, to, tos, text }) => ({ channel: "changelog", key, keys, tos: tos ?? { [key]: to }, text })),
     ...placementMilestones(site, state.since, names),
   ].filter(m => !state.sent.includes(m.key));
 }
@@ -275,7 +278,8 @@ async function main(stateFile) {
     try {
       if (m.text) DRY ? console.log(`--- ${m.channel}\n${m.text}`) : await send(hooks[m.channel], m.text); // null: nothing to say
       if (m.hold) m.hold.forEach(k => state.held[k] = 0);
-      else state.sent.push(...(m.keys || [m.key]));
+      else state.sent.push(...(m.keys || [m.key]).filter(k => !state.sent.includes(k)));
+      if (m.tos) Object.assign(state.tos ||= {}, m.tos); // where each posted change put its level
       save();
     } catch (err) {
       console.error(`${m.channel}: ${err.message}`);

@@ -231,11 +231,15 @@ const votesWithRecords = (votes, verifications, records, since) => votes.filter(
   return !!v && waitingRecords(v, records).some(r => r.player === x.player);
 });
 
-// A plain average, rounded, in which the verifier counts as two people.
+// The verifier counts as two people, unless two or more others all disagree with them
+// the same way (all higher or all lower): then just one, against verifier bias.
+const verifierWeight = (mine, others) => others.length >= 2 && (others.every(n => n < mine) || others.every(n => n > mine)) ? 1 : 2;
+
+// A plain average, rounded, with the verifier weighted as above.
 // Nobody else suggesting = verifier's number.
 function placementFor(v, votes) {
-  const others = [...votesFor(v, votes).values()];
-  return Math.round(others.reduce((a, b) => a + b, 2 * v.placement) / (2 + others.length));
+  const others = [...votesFor(v, votes).values()], w = verifierWeight(v.placement, others);
+  return Math.round(others.reduce((a, b) => a + b, w * v.placement) / (w + others.length));
 }
 
 // ---- Placement opinions: record holders say where a level belongs ----
@@ -252,7 +256,7 @@ function cleanOpinions(data, since = 0) {
 }
 
 // Where `level` should go, or null to leave it. `latest` is player -> their newest opinion.
-// A rounded average in which the verifier counts as two people; their number is their
+// A rounded average with the verifier weighted like placementFor; their number is their
 // newest opinion, else what they suggested when verifying (`original`), else where it is now.
 // Everyone else's is their newest opinion, else what they suggested while it was pending.
 // A move of SMALL_MOVE spots or fewer needs two non-verifiers who want that direction.
@@ -261,7 +265,7 @@ function opinionTarget(list, level, latest, verifier, original) {
   if (!now) return null;
   const mine = latest.get(verifier) ?? original ?? now;
   const others = [...latest].filter(([who]) => who !== verifier).map(([, n]) => n);
-  const all = [mine, mine, ...others];
+  const all = [...Array(verifierWeight(mine, others)).fill(mine), ...others];
   const to = Math.min(Math.round(all.reduce((a, b) => a + b) / all.length), list.length);
   if (to === now) return null;
   const agreeing = others.filter(n => Math.sign(n - now) === Math.sign(to - now)).length;

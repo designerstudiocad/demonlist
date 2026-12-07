@@ -95,9 +95,11 @@ const ver = { id: "v1", name: "New One", player: "ver", levelId: "123", enjoymen
 const vote = (player, placement, at = T0 + H, verification = "v1") => ({ verification, player, placement, at });
 assert.strictEqual(L.placementFor(ver, []), 10);                                  // nobody else: verifier's number
 assert.strictEqual(L.placementFor(ver, [vote("b", 40)]), 20);                     // the group's example
-assert.strictEqual(L.placementFor(ver, [vote("b", 15), vote("c", 17)]), 13);      // (10+10+15+17)/4
+assert.strictEqual(L.placementFor(ver, [vote("b", 15), vote("c", 17)]), 14);      // both higher: verifier counts once, (10+15+17)/3
+assert.strictEqual(L.placementFor(ver, [vote("b", 5), vote("c", 17)]), 11);       // opposite ways: twice, (10+10+5+17)/4
 assert.strictEqual(L.placementFor(ver, [vote("b", 40), vote("c", 10)]), 18);      // 2 others = half and half, 17.5 rounds up
-assert.strictEqual(L.placementFor(ver, [vote("b", 20), vote("c", 20), vote("d", 20)]), 16); // (20+60)/5
+assert.strictEqual(L.placementFor(ver, [vote("b", 20), vote("c", 20), vote("d", 20)]), 18); // all higher: (10+60)/4
+assert.strictEqual(L.placementFor(ver, [vote("b", 20), vote("c", 20), vote("d", 5)]), 13);  // 2 vs 1: twice, (20+45)/5
 assert.strictEqual(L.placementFor(ver, [vote("b", 90, T0 + H), vote("b", 40, T0 + 2 * H)]), 20); // latest per player
 assert.strictEqual(L.placementFor(ver, [vote("ver", 90), vote("b", 90, T0 + L.REVIEW_MS), vote("c", 90, T0 + H, "other")]), 10); // own, late and other votes ignored
 const base = ["A", "B", "C"].map((level, i) => ({ date: "2026-11-01", level, to: i + 1 }));
@@ -169,7 +171,8 @@ assert.strictEqual(L.cleanRecords({ a: { ...rows.ok, by: "z" } }, levels)[0].by,
 const spots = Array.from({ length: 50 }, (_, i) => i === 37 ? "X" : `L${i + 1}`); // X is #38
 const target = (ops, original) => L.opinionTarget(spots, "X", new Map(Object.entries(ops)), "v", original);
 assert.strictEqual(target({ a: 33 }, 38), null);               // the group's example: 36, only one person
-assert.strictEqual(target({ a: 33, b: 33 }, 38), 36);          // two agree, so a small move is fine
+assert.strictEqual(target({ a: 33, b: 33 }, 38), 35);          // two agree against the verifier: (38+33+33)/3
+assert.strictEqual(target({ a: 33, b: 33, c: 43 }, 38), 37);   // 2 vs 1: verifier twice, (38+38+33+33+43)/5
 assert.strictEqual(target({ a: 33, b: 43 }, 38), null);        // they pull opposite ways
 assert.strictEqual(target({ a: 20 }, 38), 32);                 // big enough on one person's word
 assert.strictEqual(target({ a: 20 }), 32);                     // no verifier number: current spot counts twice
@@ -293,6 +296,11 @@ assert.deepStrictEqual(posts(["log:B|5000"]), []);
   const sent = ["log:A|2000", "log:B|2000", "log:C|2000", "log:D|4000"];
   const late = N2.messages({ ...site, CHANGELOG: log, LIST: ["C", "A", "B", "D"] }, { since: 1000, sent, list: ["A", "B", "C", "D"] }, 10000);
   assert.deepStrictEqual(late.map(m => [m.keys, m.text]), [[["log:C|3000", "log:C|3500"], "📋 **C** has been raised from #3 to #1, above **A**."]]);
+  // a posted change that now lands somewhere else
+  const all = [...sent, "log:C|3000", "log:C|3500"], tos = { "log:C|3000": 2, "log:C|3500": 2 };
+  const moved = st => N2.messages({ ...site, CHANGELOG: log, LIST: ["C", "A", "B", "D"] }, { since: 1000, sent: all, list: ["A", "C", "B", "D"], tos: st }, 10000);
+  assert.deepStrictEqual(moved(tos).map(m => [m.keys, m.tos, m.text]), [[["log:C|3500"], { "log:C|3500": 1 }, "📋 **C** has been raised from #2 to #1, above **A**."]]);
+  assert.deepStrictEqual(moved({ ...tos, "log:C|3500": 1 }), []); // nothing changed
 }
 // a reminder 12 hours before a pending level places, once
 const pv2 = { id: "x", name: "P", player: "v", at: 0, levelId: "1", enjoyment: 50 };
