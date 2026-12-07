@@ -296,6 +296,28 @@ assert.deepStrictEqual(digest("2026-12-02T21:00:00-08:00", ["update:1", "update:
 assert.deepStrictEqual(digest("2026-12-03T21:00:00-08:00", ["update:1", "update:2", "update:3"]), []); // nothing new, no message
 assert.strictEqual(N2.updateDigests([{ id: "s", at: "2027-06-01T20:30:00-07:00", text: "x" }], [], Date.parse("2027-06-01T21:00:00-07:00")).length, 1); // summer time
 
+// every 1,000 points and every list beaten: again only after 10 / 30 days without it
+{
+  const lv = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`S${i + 1}`, { creators: [], publisher: "v", verifier: "v", video: "", requirement: null }]));
+  const all = Object.keys(lv);
+  const st = (beaten, list = all) => ({ LEVELS: lv, LIST: list, RECORDS: beaten.map(level => ({ player: "p", level, progress: 100 })) });
+  const day = 864e5, state = {};
+  const run = (s, t) => N2.standingMilestones(s, state, t, {}).map(m => (m.hold.forEach(k => state.held[k] = 0), m.key.split("@")[0])).filter(k => k.includes("|p|"));
+  const more = ["N", ...all];
+  lv.N = lv.S1;
+  assert.deepStrictEqual(run(st(all.slice(0, 4)), 0), []); // first run: nothing old is news
+  assert.deepStrictEqual(run(st(all.slice(0, 50)), 1), ["points|p|6000", "done|p|main"]); // only the biggest
+  assert.deepStrictEqual(run(st(all), 2), ["done|p|all"]); // not the Extended List as well
+  assert.deepStrictEqual(run(st(all, more), 3), []); // a new level: no longer all beaten
+  assert.deepStrictEqual(run(st(more, more), 3 + 25 * day), ["points|p|7000"]); // beaten again 25 days later: only the new points
+  assert.deepStrictEqual(run(st(all, more), 4 + 25 * day), []);
+  assert.deepStrictEqual(run(st(more, more), 5 + 56 * day), ["points|p|7000", "done|p|all"]); // 31 days later: message
+  assert.deepStrictEqual(run(st(all.slice(0, 1)), 6 + 56 * day), []); // points lost
+  assert.deepStrictEqual(run(st(all), 6 + 64 * day), []); // back after 8 days
+  assert.deepStrictEqual(run(st(all.slice(0, 1)), 7 + 64 * day), []);
+  assert.deepStrictEqual(run(st(all), 8 + 75 * day), ["points|p|6000"]); // back after 11 days
+}
+
 // ---- milestones
 const mlv = Object.fromEntries(["A", "B", "C"].map(n => [n, { creators: [], publisher: "v", verifier: "v", video: "", requirement: null }]));
 const done = level => ({ player: "p", level, progress: 100 });

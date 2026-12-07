@@ -94,6 +94,59 @@ function placementMilestones(site, since, names) {
   return found;
 }
 
+// Standing milestones: every 1,000 list points, and beating every level of a list.
+// state.held[key] is 0 while the player has it, or the time they lost it.
+// Getting one back is only news after a long time without it.
+const DAY = 24 * 60 * 60 * 1000;
+const GAP = { points: 10 * DAY, done: 30 * DAY };
+const LISTS = { main: "Main List", extended: "Extended List", all: "entire list" };
+
+function standings(site) {
+  const have = new Map(); // key -> text
+  for (const p of L.playerStats(site.LIST, site.LEVELS, site.RECORDS)) {
+    for (let k = 1000; k <= p.score; k += 1000) have.set(`points|${p.name}|${k}`, { player: p.name, k, score: p.score });
+  }
+  const live = site.LIST.slice(0, L.EXTENDED_END).map((name, i) => ({ name, pos: i + 1 })).filter(l => !site.LEVELS[l.name].impossible);
+  const groups = { main: live.filter(l => l.pos <= L.MAIN_END), extended: live.filter(l => l.pos > L.MAIN_END), all: live };
+  const beat = new Map(); // level -> players with 100%
+  for (const l of live) beat.set(l.name, new Set(L.levelRecords(l.name, site.LEVELS, site.RECORDS).filter(r => r.progress === 100).map(r => r.player)));
+  for (const player of new Set(site.RECORDS.map(r => r.player))) {
+    for (const [list, levels] of Object.entries(groups)) {
+      if (levels.length && levels.every(l => beat.get(l.name).has(player))) have.set(`done|${player}|${list}`, { player, list, levels });
+    }
+  }
+  return have;
+}
+
+function standingMilestones(site, state, now, names) {
+  const have = standings(site);
+  if (!state.held) { // first run: what people already have isn't news
+    state.held = Object.fromEntries([...have.keys()].map(k => [k, 0]));
+    return [];
+  }
+  const held = state.held, fresh = [];
+  for (const k of Object.keys(held)) if (held[k] === 0 && !have.has(k)) held[k] = now;
+  for (const k of have.keys()) {
+    if (!(k in held) || (held[k] && now - held[k] >= GAP[k.split("|")[0]])) fresh.push(k);
+    else held[k] = 0; // came back too soon: no message
+  }
+  // one message per player and kind: the biggest one
+  const best = new Map();
+  for (const k of fresh) {
+    const [kind, player] = k.split("|"), id = `${kind}|${player}`;
+    best.set(id, [...(best.get(id) || []), k]);
+  }
+  const who = p => bold(names?.[p] ? `${names[p]} (${p})` : p);
+  return [...best.values()].map(keys => {
+    const top = keys.reduce((a, b) => have.get(b).k > have.get(a).k || have.get(b).list === "all" ? b : a);
+    const m = have.get(top);
+    const text = m.k ? [`🏆 ${who(m.player)} passed **${m.k.toLocaleString("en-US")} list points**!`, "", `Total: ${m.score.toLocaleString("en-US")} points`, link("stats")]
+      : [`🏆 ${who(m.player)} has beaten every level on the **${LISTS[m.list]}**!`, "",
+        `That's all ${m.levels.length} levels from #${m.levels[0].pos} to #${m.levels.at(-1).pos}.`];
+    return { channel: "milestones", key: `${top}@${now}`, hold: keys, text: text.join("\n") };
+  });
+}
+
 // Each player's current hardest, in the order given. "Jump from" is the next hardest they've beaten.
 function currentHardests(site, players, names) {
   return players.flatMap(player => {
@@ -197,12 +250,15 @@ async function main(stateFile) {
   const save = () => DRY || fs.writeFileSync(stateFile, JSON.stringify(state, null, 1) + "\n");
   save();
   const broken = new Set();
-  const queue = DAILY ? updateDigests(updates, state.sent, Date.now()) : messages(await loadSite(), state, Date.now(), names);
+  const site = DAILY ? null : await loadSite(), now = Date.now();
+  const queue = DAILY ? updateDigests(updates, state.sent, now) : [...messages(site, state, now, names), ...standingMilestones(site, state, now, names)];
+  save();
   for (const m of queue) {
     if (broken.has(m.channel) || (!DRY && !hooks[m.channel])) continue;
     try {
       DRY ? console.log(`--- ${m.channel}\n${m.text}`) : await send(hooks[m.channel], m.text);
-      state.sent.push(...(m.keys || [m.key]));
+      if (m.hold) m.hold.forEach(k => state.held[k] = 0);
+      else state.sent.push(...(m.keys || [m.key]));
       save();
     } catch (err) {
       console.error(`${m.channel}: ${err.message}`);
@@ -213,4 +269,4 @@ async function main(stateFile) {
 }
 
 if (require.main === module) main(process.argv[2] || "state.json");
-else module.exports = { describeMove, messages, updateDigests, placementMilestones };
+else module.exports = { describeMove, messages, updateDigests, placementMilestones, standingMilestones };
