@@ -286,6 +286,14 @@ const site = { LEVELS: {}, LIST: ["B", "A"], PLACED: [], PENDING: [], VOTES: [],
 const posts = sent => N2.messages(site, { since: 1000, sent }, 10000);
 assert.deepStrictEqual(posts([]).map(m => m.key), ["log:B|5000"]); // nothing from before the bot
 assert.deepStrictEqual(posts(["log:B|5000"]), []);
+// a change dated before news already posted: told from where the list last showed it
+{
+  const log = [{ date: "2030-01-01", at: 2000, level: "A", to: 1 }, { date: "2030-01-01", at: 2000, level: "B", to: 2 }, { date: "2030-01-01", at: 2000, level: "C", to: 3 },
+    { date: "2030-01-01", at: 3000, level: "C", to: 2 }, { date: "2030-01-01", at: 3500, level: "C", to: 1 }, { date: "2030-01-01", at: 4000, level: "D", to: 4 }];
+  const sent = ["log:A|2000", "log:B|2000", "log:C|2000", "log:D|4000"];
+  const late = N2.messages({ ...site, CHANGELOG: log, LIST: ["C", "A", "B", "D"] }, { since: 1000, sent, list: ["A", "B", "C", "D"] }, 10000);
+  assert.deepStrictEqual(late.map(m => [m.keys, m.text]), [[["log:C|3000", "log:C|3500"], "📋 **C** has been raised from #3 to #1, above **A**."]]);
+}
 // a reminder 12 hours before a pending level places, once
 const pv2 = { id: "x", name: "P", player: "v", at: 0, levelId: "1", enjoyment: 50 };
 const remind = (now, sent = ["log:B|5000", "pending:x"]) => N2.messages({ ...site, PENDING: [pv2] }, { since: 1000, sent }, now).map(m => m.key);
