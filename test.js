@@ -188,6 +188,14 @@ assert.deepStrictEqual(after([op("a", 3)], T0 + L.OPINION_MS), ["A", "B", "C"]);
 assert.deepStrictEqual(after(pair, T0 + L.OPINION_MS, () => false), ["A", "B", "C"]); // no record
 assert.deepStrictEqual(L.cleanOpinions({ ok: { level: "A", player: "p", to: 2, at: 10 }, old: { level: "A", player: "p", to: 2, at: 4 }, bad: { level: "A", player: "p", to: 0, at: 10 } }, 5), [{ level: "A", player: "p", placement: 2, at: 10 }]);
 
+// what someone suggested while it was pending counts as their opinion afterwards
+{
+  const placedAt = T0 + L.REVIEW_MS, later = [op("c", 4, placedAt + 1, "New One")];
+  const run = votes => L.listAt(L.buildList(base, ["A", "B", "C"], [{ ...ver, placement: 1 }], votes, placedAt + 1 + L.OPINION_MS, later).changelog);
+  assert.deepStrictEqual(run([vote("b", 4)]), ["A", "B", "New One", "C"]); // placed #2 by (1+1+4)/3, then (1+1+4+4)/4 = #3, b and c agree
+  assert.deepStrictEqual(run([]), ["New One", "A", "B", "C"]);           // without it: placed #1, then (1+1+4)/3 = #2 needs two people
+}
+
 // editing an opinion before it applies replaces it and restarts the 24 hours
 const redone = [op("a", 3), op("b", 3), op("a", 1, T0 + 1000), op("b", 1, T0 + 1000)];
 assert.deepStrictEqual(after(redone, T0 + 2 * L.OPINION_MS), ["A", "B", "C"]);

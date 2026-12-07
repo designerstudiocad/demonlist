@@ -254,6 +254,7 @@ function cleanOpinions(data, since = 0) {
 // Where `level` should go, or null to leave it. `latest` is player -> their newest opinion.
 // A rounded average in which the verifier counts as two people; their number is their
 // newest opinion, else what they suggested when verifying (`original`), else where it is now.
+// Everyone else's is their newest opinion, else what they suggested while it was pending.
 // A move of SMALL_MOVE spots or fewer needs two non-verifiers who want that direction.
 function opinionTarget(list, level, latest, verifier, original) {
   const now = list.indexOf(level) + 1;
@@ -347,10 +348,12 @@ function buildList(baseChangelog, baseNames, verifications, votes, now, opinions
       landed.set(c.level, c.to);
     } else if (auto === "opinion") {
       const latest = new Map();
+      const v = due.find(d => d.name === c.level);
+      // what people suggested while it was pending counts as their opinion until they send a newer one
+      if (v) votesFor(v, votes.filter(x => x.verification === v.id).map(x => follow(c.level, x))).forEach((n, who) => latest.set(who, n));
       // only opinions that have waited their full time too
       standing.filter(o => o.level === c.level && o.at <= c.sent && eligible(o.player, o.level))
         .forEach(o => latest.set(o.player, follow(c.level, o).placement));
-      const v = due.find(d => d.name === c.level);
       const list = listAt(changelog);
       // not its newest spot, or every recalculation would creep further towards the opinions
       if (!v && !anchors.has(c.level)) anchors.set(c.level, { placement: list.indexOf(c.level) + 1, at: c.at });
