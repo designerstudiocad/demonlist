@@ -16,8 +16,8 @@ function faceImg(pos) {
 const nameHtml = name => `${esc(name)}${LEVELS[name].impossible ? "*" : ""}`;
 const pct = req => req === null ? "TBA" : `${req}%`;
 
-function cards(names) {
-  if (!names.length) return `<p class="panel">No levels here yet.</p>`;
+function cards(names, empty = "No levels here yet.") {
+  if (!names.length) return `<p class="panel">${empty}</p>`;
   return names.map(([name, pos]) => {
     const l = LEVELS[name], id = ytId(l.video);
     return `<a class="panel card" href="#/level/${encodeURIComponent(name)}">
@@ -32,12 +32,14 @@ function cards(names) {
 }
 
 const ZONES = { main: "Main List", extended: "Extended List", legacy: "Legacy List" };
+let listSearch = ""; // kept when the page redraws for new records
 function listPage(tab = "main") {
   if (!Object.hasOwn(ZONES, tab)) tab = "main";
   app.innerHTML = `
     <div class="tabs">${Object.entries(ZONES).map(([k, v]) => `<a class="btn ${k === tab ? "on" : ""}" href="#/list/${k}">${v}</a>`).join("")}</div>
+    <input id="search" class="search" type="search" placeholder="Search levels" aria-label="Search levels" autocomplete="off">
     <div class="columns">
-      <section>${cards(LIST.map((n, i) => [n, i + 1]).filter(([, pos]) => zone(pos) === tab))}</section>
+      <section id="cards"></section>
       <div>
       <aside class="panel">
         <h3 class="gd">Guidelines</h3>
@@ -58,6 +60,16 @@ function listPage(tab = "main") {
       </aside>
       </div>
     </div>`;
+  const search = document.getElementById("search"), section = document.getElementById("cards");
+  const show = () => {
+    const q = search.value.trim().toLowerCase();
+    const all = LIST.map((n, i) => [n, i + 1]);
+    section.innerHTML = q ? cards(all.filter(([n]) => n.toLowerCase().includes(q)), "No levels match your search.")
+      : cards(all.filter(([, pos]) => zone(pos) === tab));
+  };
+  search.value = listSearch;
+  search.addEventListener("input", () => { listSearch = search.value; show(); });
+  show();
 }
 
 const PERCENT_HINT = "The list percent should be at about 50% of the level's entire difficulty. Only levels placed on the Main List keep it; Extended List levels need 100%.";
@@ -785,7 +797,7 @@ function notFound() {
 }
 
 // true while redrawing would wipe something the visitor is doing
-const busy = () => !!document.querySelector("dialog[open]") || /^#\/(submit|signin|timemachine|verify)/.test(location.hash)
+const busy = () => !!document.querySelector("dialog[open]") || document.activeElement?.id === "search" || /^#\/(submit|signin|timemachine|verify)/.test(location.hash)
   || document.activeElement?.matches("#app input") || !!document.getElementById("form"); // a record form being filled in
 
 // Pick up what other people submitted.
