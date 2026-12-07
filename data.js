@@ -241,6 +241,8 @@ const CHANGELOG = [
   { date: "2026-12-03", at: 1796343754944, level: "ball cahla for xgavi", to: 58 },
   { date: "2026-12-03", at: 1796343754945, level: "Wave Challenge 1", to: 9 },
   { date: "2026-12-03", at: 1796343754946, level: "Skillz Challenge 1", to: 8 },
+  // placed before opinions could be gathered; the owner moved it by hand to the spot its victors agree on
+  { date: "2026-12-07", at: 1796687550744, level: "Spider Challenge", to: 32 },
 ];
 
 // Records submitted on the site are saved in the database, not here. This is only for
