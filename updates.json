@@ -25,5 +25,6 @@
   {"id": "2026-12-03-3", "at": "2026-12-03T16:46:03-08:00", "text": "Suggesting a placement for a pending level now needs a record on it"},
   {"id": "2026-12-03-4", "at": "2026-12-03T16:52:35-08:00", "text": "The red notification now means there is a new pending level you have not looked at"},
   {"id": "2026-12-03-5", "at": "2026-12-03T21:42:28-08:00", "text": "The N/A tab and its unranked levels are gone"},
-  {"id": "2026-12-06-1", "at": "2026-12-06T16:16:41-08:00", "text": "A search bar on the list page finds levels from every list by name"}
+  {"id": "2026-12-06-1", "at": "2026-12-06T16:16:41-08:00", "text": "A search bar on the list page finds levels from every list by name"},
+  {"id": "2026-12-06-2", "at": "2026-12-06T17:43:03-08:00", "text": "Every level page has a Submit Record button that opens the submit page with that level already picked"}
 ]

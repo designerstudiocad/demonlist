@@ -302,6 +302,7 @@ function levelPage(name) {
       ${records.map(r => `<tr class="${r.progress === 100 ? "full" : ""}"><td>${esc(r.player)}${r.verification ? ' <span class="muted">(verifier)</span>' : ""}</td><td>${Number(r.progress)}%</td>${RECORD_VIDEO_ENABLED ? `<td>${videoLink(r.video)}</td>` : ""}${ATTEMPTS_ENABLED ? `<td>${r.attempts ? Number(r.attempts).toLocaleString("en-US") : "-"}</td>` : ""}<td>${canEdit(r, player) ? `<button type="button" class="edit-vote edit-record" aria-label="Edit your record">Edit</button>` : ""}</td></tr>`).join("")}
       </table>
       ${records.length ? "" : `<p class="muted">No records yet.</p>`}
+      ${pos && zone(pos) !== "legacy" && !l.impossible ? `<p><a class="btn" href="#/submit/${encodeURIComponent(name)}">Submit Record</a></p>` : ""}
     </section>
     ${historySection(name)}
     <dialog class="panel popup" id="rate"></dialog>
@@ -413,12 +414,12 @@ function timeMachinePage() {
   render();
 }
 
-const levelOptions = filter => LIST.map((n, i) => [n, i + 1]).filter(([, p]) => filter(p))
-  .map(([n, p]) => `<option value="${esc(n)}">#${p} – ${esc(n)}</option>`).join("");
+const levelOptions = (filter, selected) => LIST.map((n, i) => [n, i + 1]).filter(([, p]) => filter(p))
+  .map(([n, p]) => `<option value="${esc(n)}"${n === selected ? " selected" : ""}>#${p} – ${esc(n)}</option>`).join("");
 
 // Records go straight into the database: no review step, the group trusts each other.
 // With a verification id, the same screen is locked to that pending level.
-function submitPage(pendingId) {
+function submitPage(pendingId, preset) {
   const locked = pendingId !== undefined;
   const pendingNow = () => PENDING.find(p => p.id === pendingId && p.at + REVIEW_MS > Date.now());
   const v = locked ? pendingNow() : null;
@@ -434,7 +435,7 @@ function submitPage(pendingId) {
   app.innerHTML = `
     <h1 class="gd">Submit a Record</h1>
     <form class="panel narrow" id="form" novalidate>
-      <label>Level<select name="level" ${locked ? "disabled" : ""}>${locked ? `<option>${esc(v.name)}</option>` : levelOptions(p => zone(p) !== "legacy" && !LEVELS[LIST[p - 1]].impossible)}</select></label>
+      <label>Level<select name="level" ${locked ? "disabled" : ""}>${locked ? `<option>${esc(v.name)}</option>` : levelOptions(p => zone(p) !== "legacy" && !LEVELS[LIST[p - 1]].impossible, preset)}</select></label>
       ${locked ? `<p class="muted">This level is still pending. Your record shows up when it's placed.</p>` : ""}
       <p class="muted" id="need"></p>
       <label>Record holder<select name="player">${MEMBERS.filter(m => m !== v?.player).map(m => `<option ${m === player ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>
@@ -820,7 +821,7 @@ function route() {
   const pages = {
     "": () => listPage(), list: () => listPage(arg),
     level: () => { let n = arg; try { n = decodeURIComponent(arg); } catch {} levelPage(n); },
-    stats: statsPage, timemachine: timeMachinePage, submit: () => submitPage(), record: () => submitPage(arg), verify: verifyPage, pending: pendingPage, signin: signInPage,
+    stats: statsPage, timemachine: timeMachinePage, submit: () => { let n = arg; try { n = decodeURIComponent(arg); } catch {} submitPage(undefined, n); }, record: () => submitPage(arg), verify: verifyPage, pending: pendingPage, signin: signInPage,
   };
   (Object.hasOwn(pages, page) ? pages[page] : notFound)();
   const current = page === "list" || page === "level" ? "#/" : `#/${page}`;
