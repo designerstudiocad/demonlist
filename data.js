@@ -120,7 +120,7 @@ const LEVELS = {
   "Oscar McClelin": level("Beastness09"),
   "Problemcubic": level("Beastness09", { verifier: "IGotSkillz" }),
   "speedGEIST": level("Beastness09", { id: "89389994" }),
-  "Challenge II": level("IGotSkillz"),
+  "Challenge II": level("IGotSkillz", { id: "41721406" }),
   "TURUESU": level("Beastness09", { id: "90258441" }),
   "wave": level("IGotSkillz", { id: "61434027" }),
   "JA": level("Beastness09"),
