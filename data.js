@@ -113,7 +113,7 @@ const LEVELS = {
   "a": level("Beastness09"),
   "Skillz Challenge 1": level("Beastness09"),
   "Acer Has Cancer": level("IGotSkillz"),
-  "Easy Peasy SubV": level("IGotSkillz"),
+  "Easy Peasy SubV": level("IGotSkillz", { id: "57584758" }),
   "Leap Through Time": level("IGotSkillz", { id: "42274182" }),
   "Spikelandy Windscape": level("Beastness09"),
   "Spikeland": level("Beastness09"),
