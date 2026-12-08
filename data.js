@@ -121,7 +121,7 @@ const LEVELS = {
   "Problemcubic": level("Beastness09", { verifier: "IGotSkillz" }),
   "speedGEIST": level("Beastness09", { id: "89389994" }),
   "Challenge II": level("IGotSkillz"),
-  "TURUESU": level("Beastness09"),
+  "TURUESU": level("Beastness09", { id: "90258441" }),
   "wave": level("IGotSkillz", { id: "61434027" }),
   "JA": level("Beastness09"),
   "Waver Gamer 3": level("Beastness09", { id: "87646902" }),
