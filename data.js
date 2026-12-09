@@ -118,7 +118,7 @@ const LEVELS = {
   "Spikelandy Windscape": level("Beastness09"),
   "Spikeland": level("Beastness09"),
   "Oscar McClelin": level("Beastness09", { id: "89981826" }),
-  "Problemcubic": level("Beastness09", { verifier: "IGotSkillz" }),
+  "Problemcubic": level("Beastness09", { verifier: "IGotSkillz", id: "89637972" }),
   "speedGEIST": level("Beastness09", { id: "89389994" }),
   "Challenge II": level("IGotSkillz", { id: "41721406" }),
   "TURUESU": level("Beastness09", { id: "90258441" }),
