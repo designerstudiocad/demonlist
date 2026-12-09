@@ -111,7 +111,9 @@ function standings(site, now) {
     for (let k = 1000; k <= p.score; k += 1000) have.set(`points|${p.name}|${k}`, { player: p.name, k, score: p.score, by: before < k ? last.r : null });
   }
   const live = site.LIST.slice(0, L.EXTENDED_END).map((name, i) => ({ name, pos: i + 1 })).filter(l => !site.LEVELS[l.name].impossible);
-  const groups = { main: live.filter(l => l.pos <= L.MAIN_END), extended: live.filter(l => l.pos > L.MAIN_END), all: live };
+  // the Extended List (and so the whole list) only counts once all 50 of its spots are filled
+  const full = site.LIST.length >= L.EXTENDED_END;
+  const groups = { main: live.filter(l => l.pos <= L.MAIN_END), extended: full ? live.filter(l => l.pos > L.MAIN_END) : [], all: full ? live : [] };
   const beat = new Map(); // level -> players with 100%
   for (const l of live) beat.set(l.name, new Set(L.levelRecords(l.name, site.LEVELS, site.RECORDS).filter(r => r.progress === 100).map(r => r.player)));
   for (const player of new Set(site.RECORDS.map(r => r.player))) {

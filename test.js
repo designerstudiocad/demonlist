@@ -322,7 +322,7 @@ assert.strictEqual(N2.updateDigests([{ id: "s", at: "2027-06-01T20:30:00-07:00",
 
 // every 1,000 points and every list beaten: again only after 10 / 30 days without it
 {
-  const lv = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`S${i + 1}`, { creators: [], publisher: "v", verifier: "v", video: "", requirement: null }]));
+  const lv = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`S${i + 1}`, { creators: [], publisher: "v", verifier: "v", video: "", requirement: null }]));
   const all = Object.keys(lv);
   const st = (beaten, list = all) => ({ LEVELS: lv, LIST: list, RECORDS: beaten.map(level => ({ player: "p", level, progress: 100 })) });
   const day = 864e5, state = {};
@@ -331,17 +331,23 @@ assert.strictEqual(N2.updateDigests([{ id: "s", at: "2027-06-01T20:30:00-07:00",
   lv.N = lv.S1;
   assert.deepStrictEqual(run(st(all.slice(0, 4)), 0), []); // first run: nothing old is news
   assert.deepStrictEqual(run(st(all.slice(0, 50)), 1), ["points|p|6000", "done|p|main"]); // only the biggest
-  assert.deepStrictEqual(run(st(all), 2), ["done|p|all"]); // not the Extended List as well
+  assert.deepStrictEqual(run(st(all), 2), ["points|p|7000", "done|p|all"]); // not the Extended List as well
   assert.deepStrictEqual(run(st(all, more), 3), []); // a new level: no longer all beaten
-  assert.deepStrictEqual(run(st(more, more), 3 + 25 * day), ["points|p|7000"]); // beaten again 25 days later: only the new points
+  assert.deepStrictEqual(run(st(more, more), 3 + 25 * day), []); // beaten again 25 days later: no message
   assert.deepStrictEqual(run(st(all, more), 4 + 25 * day), []);
-  assert.deepStrictEqual(run(st(more, more), 5 + 56 * day), ["points|p|7000", "done|p|all"]); // 31 days later: message
+  assert.deepStrictEqual(run(st(more, more), 5 + 56 * day), ["done|p|all"]); // 31 days later: message
   assert.deepStrictEqual(run(st(all.slice(0, 1)), 6 + 56 * day), []); // points lost
   assert.deepStrictEqual(run(st(all), 6 + 64 * day), []); // back after 8 days
   assert.deepStrictEqual(run(st(all.slice(0, 1)), 7 + 64 * day), []);
-  assert.deepStrictEqual(run(st(all), 8 + 75 * day), ["points|p|6000"]); // back after 11 days
+  assert.deepStrictEqual(run(st(all), 8 + 75 * day), ["points|p|7000"]); // back after 11 days
+  // the Extended List only counts once all 50 of its spots are filled
+  const short = { held: {} }, part = all.slice(0, 99);
+  const runShort = (list, t) => N2.standingMilestones({ LEVELS: lv, LIST: list, RECORDS: all.map(level => ({ player: "p", level, progress: 100 })) }, short, t, {})
+    .map(m => (m.hold.forEach(k => short.held[k] = 0), m.key.split("@")[0])).filter(k => k.startsWith("done|p|"));
+  assert.deepStrictEqual(runShort(part, 0), ["done|p|main"]); // 49 extended levels: not yet
+  assert.deepStrictEqual(runShort(all, 1), ["done|p|all"]); // the 50th placed, already beaten: right away
   // the level that finished a list, if it's from the last day
-  const fin = at => N2.standingMilestones({ LEVELS: lv, LIST: all.slice(0, 50), RECORDS: all.slice(0, 50).map((level, i) => ({ player: "p", level, progress: 100, at: i === 7 ? at : 1 })) },
+  const fin = at => N2.standingMilestones({ LEVELS: lv, LIST: all, RECORDS: all.map((level, i) => ({ player: "p", level, progress: 100, at: i === 7 ? at : 1 })) },
     { held: {} }, 2 * day, {}).find(m => m.key.startsWith("done|p|all")).text.split("\n")[0];
   assert.strictEqual(fin(1.5 * day), "🏆 **p** has beaten every level on the **entire list** with their completion of **S8**!");
   assert.strictEqual(fin(0.5 * day), "🏆 **p** has beaten every level on the **entire list**!"); // old record: a list move finished it
