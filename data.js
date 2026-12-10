@@ -116,7 +116,7 @@ const LEVELS = {
   "Easy Peasy SubV": level("IGotSkillz", { id: "57584758" }),
   "Leap Through Time": level("IGotSkillz", { id: "42274182" }),
   "Spikelandy Windscape": level("Beastness09"),
-  "Spikeland": level("Beastness09"),
+  "Spikeland": level("Beastness09", { id: "87498872" }),
   "Oscar McClelin": level("Beastness09", { id: "89981826" }),
   "Problemcubic": level("Beastness09", { verifier: "IGotSkillz", id: "89637972" }),
   "speedGEIST": level("Beastness09", { id: "89389994" }),
