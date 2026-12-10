@@ -112,7 +112,7 @@ const LEVELS = {
   "Waver Gamer 2": level("Beastness09"),
   "a": level("Beastness09"),
   "Skillz Challenge 1": level("Beastness09"),
-  "Acer Has Cancer": level("IGotSkillz"),
+  "Acer Has Cancer": level("IGotSkillz", { id: "60456072" }),
   "Easy Peasy SubV": level("IGotSkillz", { id: "57584758" }),
   "Leap Through Time": level("IGotSkillz", { id: "42274182" }),
   "Spikelandy Windscape": level("Beastness09"),
