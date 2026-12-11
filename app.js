@@ -333,7 +333,8 @@ function levelPage(name) {
 }
 
 function historySection(name) {
-  const rows = positionHistory(CHANGELOG, name).map(h => {
+  const start = listAt(CHANGELOG.filter(c => c.date < HISTORY_START)).indexOf(name) + 1;
+  const rows = positionHistory(CHANGELOG, name).filter(h => h.date >= HISTORY_START).map(h => {
     const change = h.from === null ? "New" : h.to === null ? "Removed"
       : h.to < h.from ? `<span class="up">▲ ${h.from - h.to}</span>` : `<span class="down">▼ ${h.to - h.from}</span>`;
     const other = () => levelLink(h.by, LIST.indexOf(h.by) + 1 || Infinity);
@@ -344,6 +345,7 @@ function historySection(name) {
       : `${other()} was moved ${h.to > h.from ? "above" : "below"}`;
     return `<tr><td>${esc(h.date)}</td><td>${change}</td><td>${h.to === null ? "-" : `#${h.to}`}</td><td>${reason}</td></tr>`;
   });
+  if (start) rows.unshift(`<tr><td>${HISTORY_START}</td><td>-</td><td>#${start}</td><td>Position when the list started</td></tr>`);
   if (!rows.length) return "";
   return `<section class="panel center">
       <h2 class="gd">Position History</h2>
@@ -352,16 +354,20 @@ function historySection(name) {
 }
 
 // Every listed level this player has no record on at all (verifying counts as one).
-function uncompletedHtml(p, links) {
+function uncompletedHtml(p, links, list) {
   const has = new Set([...p.completed, ...p.verified, ...p.progress].map(d => d.name));
-  const rest = LIST.map((name, i) => ({ name, pos: i + 1, progress: 100 })).filter(d => !has.has(d.name));
+  const rest = list.map((name, i) => ({ name, pos: i + 1, progress: 100 })).filter(d => !has.has(d.name));
   return `<details class="uncompleted"><summary>See Uncompleted (${rest.length})</summary><p>${links(rest)}</p></details>`;
 }
 
 function statsPage() {
-  const players = playerStats(LIST, LEVELS, RECORDS, MEMBERS);
-  app.innerHTML = `
-    <h1 class="gd">Stats Viewer</h1>
+  app.innerHTML = `<h1 class="gd">Stats Viewer</h1><div id="stats-view"></div>`;
+  statsView(document.getElementById("stats-view"), LIST, RECORDS);
+}
+
+function statsView(el, list, records) {
+  const players = playerStats(list, LEVELS, records, MEMBERS);
+  el.innerHTML = `
     <div class="columns stats">
       <section class="panel">
         <input id="search" type="search" placeholder="Search players…" aria-label="Search players">
@@ -385,7 +391,7 @@ function statsPage() {
       </div>
       ${[["Completed", p.completed], ["Verified", p.verified], ["Progress on", p.progress], ["Created", p.created], ["Published", p.published]]
         .map(([title, a]) => `<h3>${title} (${a.length})</h3><p>${links(a)}</p>`).join("")}
-      ${uncompletedHtml(p, links)}`;
+      ${uncompletedHtml(p, links, list)}`;
     document.querySelectorAll("#players button").forEach(b => b.classList.toggle("on", +b.dataset.i === i));
   };
   document.getElementById("players").onclick = e => {
@@ -400,17 +406,23 @@ function statsPage() {
 }
 
 function timeMachinePage() {
-  const first = CHANGELOG[0]?.date ?? today();
+  const last = today() > HISTORY_START ? today() : HISTORY_START;
   app.innerHTML = `
     <h1 class="gd">Time Machine</h1>
     <div class="panel center">
-      <label>Show the list as it was on <input id="date" type="date" min="${first}" max="${today()}" value="${today()}"></label>
-      <p class="muted">History starts ${first}. Points shown are what each position and list percent are worth under today's rules.</p>
+      <label>Show the <select id="kind"><option value="list">List</option><option value="stats">Stats Viewer</option></select>
+        as it was on <input id="date" type="date" min="${HISTORY_START}" max="${last}" value="${last}"></label>
+      <p class="muted">History starts ${HISTORY_START}. Points shown are what each position and list percent are worth under today's rules.</p>
     </div>
     <div id="then"></div>`;
-  const input = document.getElementById("date");
-  const render = () => document.getElementById("then").innerHTML = cards(listAt(CHANGELOG, input.value || today()).map((n, i) => [n, i + 1]));
-  input.oninput = render;
+  const date = document.getElementById("date"), kind = document.getElementById("kind"), then = document.getElementById("then");
+  const render = () => {
+    const day = date.value > HISTORY_START ? date.value : HISTORY_START;
+    const list = listAt(CHANGELOG, day);
+    if (kind.value === "list") then.innerHTML = cards(list.map((n, i) => [n, i + 1]));
+    else statsView(then, list, RECORDS.filter(r => !r.at || dateIn(r.at) <= day)); // records added by hand have no time: always shown
+  };
+  date.oninput = kind.onchange = render;
   render();
 }
 

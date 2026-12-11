@@ -28,5 +28,7 @@
   {"id": "2026-12-06-1", "at": "2026-12-06T16:16:41-08:00", "text": "A search bar on the list page finds levels from every list by name"},
   {"id": "2026-12-06-2", "at": "2026-12-06T17:43:03-08:00", "text": "Every level page has a Submit Record button that opens the submit page with that level already picked"},
   {"id": "2026-12-07-1", "at": "2026-12-07T12:36:45-08:00", "text": "Placement suggestions made while a level was pending now count as opinions after it's placed, so every opinion counts no matter when it was given"},
-  {"id": "2026-12-07-2", "at": "2026-12-07T12:36:45-08:00", "text": "To reduce (not eliminate) verifier bias, the verifier's opinion carries less weight when two or more other victors agree a level belongs higher, or lower, than the verifier says. Verifiers know their own level best, so it can feel easier to them than to everyone else"}
+  {"id": "2026-12-07-2", "at": "2026-12-07T12:36:45-08:00", "text": "To reduce (not eliminate) verifier bias, the verifier's opinion carries less weight when two or more other victors agree a level belongs higher, or lower, than the verifier says. Verifiers know their own level best, so it can feel easier to them than to everyone else"},
+  {"id": "2026-12-10-1", "at": "2026-12-10T20:32:01-08:00", "text": "With all 100 spots filled, the list is complete, so its timeline officially starts December 11. Position History and the Time Machine begin there, with every level starting at the spot it held that day"},
+  {"id": "2026-12-10-2", "at": "2026-12-10T20:32:01-08:00", "text": "The Time Machine can now show the Stats Viewer as it was on any day, not just the list"}
 ]

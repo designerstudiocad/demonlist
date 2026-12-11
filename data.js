@@ -150,6 +150,9 @@ const LEVELS = {
 // The ranking as imported, hardest first. Don't edit this once history has
 // started: add changes to CHANGELOG below instead.
 const START_DATE = "2026-11-27"; // import date; real add dates are unknown
+// The list was complete (100 levels) on Dec 10, so its timeline begins the next day. Position History
+// and the Time Machine show nothing earlier; the full history above is still used to work out the list.
+const HISTORY_START = "2026-12-11";
 const START = [
   "Titan Travel",
   "Kysf Challenge",
