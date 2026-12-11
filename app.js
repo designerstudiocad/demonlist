@@ -345,7 +345,7 @@ function historySection(name) {
       : `${other()} was moved ${h.to > h.from ? "above" : "below"}`;
     return `<tr><td>${esc(h.date)}</td><td>${change}</td><td>${h.to === null ? "-" : `#${h.to}`}</td><td>${reason}</td></tr>`;
   });
-  if (start) rows.unshift(`<tr><td>${HISTORY_START}</td><td>-</td><td>#${start}</td><td>Position when the list started</td></tr>`);
+  if (start) rows.unshift(`<tr><td>${HISTORY_START}</td><td>New</td><td>#${start}</td><td>Placed</td></tr>`);
   if (!rows.length) return "";
   return `<section class="panel center">
       <h2 class="gd">Position History</h2>
