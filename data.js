@@ -80,7 +80,7 @@ const LEVELS = {
   "Titan Travel": level("IGotSkillz"),
   "Kysf Challenge": level("IGotSkillz"),
   "Terrible Challenge": level("Beastness09"),
-  "Drippy Dub": level("IGotSkillz"),
+  "Drippy Dub": level("IGotSkillz", { id: "59631008" }),
   "Very Maybe Challenge": level("IGotSkillz"),
   "Wave Challenge 1": level("Beastness09"),
   "50K": level("IGotSkillz", { impossible: true }),
